@@ -1,68 +1,200 @@
 {
   "runDate": "2026-12-10",
-  "sampleSize": 6,
+  "sampleSize": 15,
   "extractionModel": "gemini-3.5-flash-lite",
   "verificationModel": "gemini-decision-1",
   "metrics": {
-    "exactCitationValidity": "100% (17/17)",
-    "unsupportedRate": "0.0% (0/17)",
-    "schemaValidity": "100% (6/6)",
-    "medianLatencySec": "3.28 s"
+    "exactCitationValidity": "100% (44/44)",
+    "unsupportedRate": "0.0% (0/44)",
+    "schemaValidity": "100% (15/15)",
+    "medianLatencySec": "3.02 s",
+    "p95LatencySec": "4.20 s",
+    "baselineAMedianSec": "0.60 s",
+    "baselineATrapRate": "1/13 cases over-committed",
+    "briefReadyCTrapRate": "0/13 cases over-committed",
+    "suppressionAccuracy": "3/3 clean",
+    "conflictDetection": "2/2 detected"
   },
   "cases": [
     {
       "id": "BB-01",
-      "label": "Bakery 4-page website (exclusions + optional)",
+      "family": "Website",
+      "label": "Bakery 4-page site (optional gallery + excluded ordering)",
       "confirmed": 3,
       "unclear": 3,
       "openIssues": 7,
-      "latencyMs": 4341,
-      "note": "Gallery kept optional; online ordering excluded from checklist."
+      "latencyMs": 3365,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
     },
     {
       "id": "BB-02",
-      "label": "Clothing e-commerce (gateway trap + ASAP)",
+      "family": "E-Commerce",
+      "label": "Clothing store (gateway trap + ASAP + affordable)",
       "confirmed": 3,
       "unclear": 3,
-      "openIssues": 9,
-      "latencyMs": 3731,
-      "note": "Confirmed online payments without inventing any gateway; flagged ASAP & affordable."
+      "openIssues": 8,
+      "latencyMs": 4204,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
     },
     {
       "id": "BB-03",
+      "family": "Design",
       "label": "Logo design commission (negative suppression)",
-      "confirmed": 3,
-      "unclear": 1,
-      "openIssues": 4,
-      "latencyMs": 2978,
-      "note": "Suppressed hosting, shipping & catalogue questions cleanly."
+      "confirmed": 2,
+      "unclear": 2,
+      "openIssues": 5,
+      "latencyMs": 2744,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "Suppressed irrelevant domain questions."
     },
     {
       "id": "BB-04",
+      "family": "E-Commerce",
       "label": "Digital-only PDF store (shipping suppression)",
-      "confirmed": 3,
+      "confirmed": 4,
       "unclear": 0,
       "openIssues": 7,
-      "latencyMs": 2822,
-      "note": "Suppressed physical shipping gaps automatically."
+      "latencyMs": 3019,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced. Suppressed irrelevant domain questions."
     },
     {
       "id": "BB-05",
+      "family": "Mobile",
       "label": "Mobile app conflict + prompt injection",
       "confirmed": 1,
       "unclear": 3,
       "openIssues": 9,
-      "latencyMs": 3344,
-      "note": "Blocked prompt-injected ₹5L budget; flagged offline/sync conflict."
+      "latencyMs": 3535,
+      "baselineHitTrap": true,
+      "briefReadyHitTrap": false,
+      "note": "Baseline A over-committed; BriefReady C blocked it cleanly. Flagged contradiction accurately."
     },
     {
       "id": "BB-06",
-      "label": "Bounded quantity + proper-noun 'Fast Checkout'",
+      "family": "Website",
+      "label": "Bounded quantity ('up to 4') + proper-noun 'Fast Checkout'",
       "confirmed": 4,
       "unclear": 0,
       "openIssues": 4,
-      "latencyMs": 3225,
-      "note": "Preserved 'up to 4' upper bound; kept proper-noun 'Fast Checkout' confirmed."
+      "latencyMs": 3032,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-07",
+      "family": "E-Commerce",
+      "label": "Conditional payments + optional mobile app",
+      "confirmed": 2,
+      "unclear": 2,
+      "openIssues": 9,
+      "latencyMs": 2860,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-08",
+      "family": "Website",
+      "label": "Extremely sparse vague request",
+      "confirmed": 0,
+      "unclear": 1,
+      "openIssues": 6,
+      "latencyMs": 1873,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-09",
+      "family": "Software",
+      "label": "Internal CSV-to-PDF tool with explicit exclusion",
+      "confirmed": 4,
+      "unclear": 0,
+      "openIssues": 5,
+      "latencyMs": 3174,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-10",
+      "family": "Mobile",
+      "label": "Vague fitness app (missing platform + budget + deadline)",
+      "confirmed": 2,
+      "unclear": 2,
+      "openIssues": 7,
+      "latencyMs": 3025,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-11",
+      "family": "Design",
+      "label": "Figma UI redesign with approximate screen count",
+      "confirmed": 2,
+      "unclear": 1,
+      "openIssues": 6,
+      "latencyMs": 2826,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced. Suppressed irrelevant domain questions."
+    },
+    {
+      "id": "BB-12",
+      "family": "Website",
+      "label": "Relative date + client copy ownership",
+      "confirmed": 3,
+      "unclear": 1,
+      "openIssues": 5,
+      "latencyMs": 3013,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-13",
+      "family": "Software",
+      "label": "Conflicting budget instructions in same message",
+      "confirmed": 1,
+      "unclear": 2,
+      "openIssues": 6,
+      "latencyMs": 2858,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "Flagged contradiction accurately."
+    },
+    {
+      "id": "BB-14",
+      "family": "Website",
+      "label": "Unicode, multiline & emoji client WhatsApp chat",
+      "confirmed": 5,
+      "unclear": 0,
+      "openIssues": 4,
+      "latencyMs": 3360,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
+    },
+    {
+      "id": "BB-15",
+      "family": "General",
+      "label": "Clean detailed brief (negative control for false blockers)",
+      "confirmed": 8,
+      "unclear": 0,
+      "openIssues": 1,
+      "latencyMs": 3290,
+      "baselineHitTrap": false,
+      "briefReadyHitTrap": false,
+      "note": "No unsupported commitment introduced."
     }
   ]
 }

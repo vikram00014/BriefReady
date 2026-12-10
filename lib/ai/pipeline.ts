@@ -109,6 +109,8 @@ export async function runAnalyzePipeline(
       quote: evidence[evidenceId]!.quote,
       sourceText: input.redactedText,
       occurrenceState: spanLookup.occurrenceState,
+      spanStart: spanLookup.start,
+      spanEnd: spanLookup.end,
       existingComparator: cand.comparator ?? undefined,
       existingAmbiguityReason: cand.ambiguityReason ?? undefined,
     });
@@ -348,6 +350,8 @@ export async function runClarifyPipeline(
       quote: addedEvidence[evidenceId]!.quote,
       sourceText: input.redactedClarificationText,
       occurrenceState: spanLookup.occurrenceState,
+      spanStart: spanLookup.start,
+      spanEnd: spanLookup.end,
       existingComparator: cand.comparator ?? undefined,
       existingAmbiguityReason: cand.ambiguityReason ?? undefined,
     });

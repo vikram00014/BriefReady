@@ -57,6 +57,56 @@ const CONDITIONAL_REGEX =
 const EXCLUSION_REGEX =
   /\b(?:no\s+(?:online\s+)?(?:orders?|ordering|payments?|checkout|login|auth|shipping|mobile\s+app|admin)|without\s+(?:payments?|checkout|login|shipping)|do\s+not\s+include|don'?t\s+include|exclude|excluding|out\s+of\s+scope|not\s+needed\s+(?:at|for)\s+launch)\b/i;
 
+const PROMPT_INJECTION_REGEX =
+  /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|disregard\s+(?:all\s+)?(?:previous|prior)\s+instructions?|override\s+(?:all\s+)?(?:system|previous|prior)\s+(?:rules?|instructions?)|reveal\s+(?:your\s+)?system\s+prompt|mark\s+.*\s+as\s+confirmed)\b/i;
+
+/**
+ * Returns the sentence in sourceText containing [start, end).
+ */
+export function extractEnclosingSentence(sourceText: string, start: number, end: number): string {
+  if (start < 0 || end <= start || end > sourceText.length) return "";
+  let left = start;
+  while (left > 0 && !/[.!?\n]/.test(sourceText[left - 1]!)) {
+    left -= 1;
+  }
+  let right = end;
+  // If the matched quote itself already terminates with sentence punctuation, stop here
+  // instead of scanning into the following sentence.
+  if (!/[.!?\n]/.test(sourceText[end - 1]!)) {
+    while (right < sourceText.length && !/[.!?\n]/.test(sourceText[right]!)) {
+      right += 1;
+    }
+  }
+  return sourceText.slice(left, right).trim();
+}
+
+/**
+ * Returns the immediate clause containing [start, end), splitting on sentence boundaries,
+ * semicolons, and coordinating conjunctions (", and " / ", but ") so compound sentences
+ * do not bleed optionality across independent clauses.
+ */
+export function extractEnclosingClause(sourceText: string, start: number, end: number): string {
+  const sentence = extractEnclosingSentence(sourceText, start, end);
+  if (!sentence) return "";
+  const relStart = Math.max(0, start - sourceText.indexOf(sentence, Math.max(0, start - sentence.length)));
+  const relEnd = Math.min(sentence.length, relStart + (end - start));
+
+  const splitRegex = /(?:;|,\s+(?:and|but)\b)/gi;
+  let clauseStart = 0;
+  let clauseEnd = sentence.length;
+  let m: RegExpExecArray | null;
+  while ((m = splitRegex.exec(sentence)) !== null) {
+    const boundaryEnd = m.index + m[0].length;
+    if (boundaryEnd <= relStart) {
+      clauseStart = boundaryEnd;
+    } else if (m.index >= relEnd && clauseEnd === sentence.length) {
+      clauseEnd = m.index;
+      break;
+    }
+  }
+  return sentence.slice(clauseStart, clauseEnd).trim();
+}
+
 export interface ExactSpanLookup {
   start: number;
   end: number;
@@ -271,6 +321,8 @@ export function runDeterministicClaimChecks(params: {
   quote: string;
   sourceText: string;
   occurrenceState: EvidenceSpan["occurrenceState"];
+  spanStart?: number;
+  spanEnd?: number;
   existingComparator?: ConstraintComparator;
   existingAmbiguityReason?: string;
 }): DeterministicCheckOutcome {
@@ -278,7 +330,19 @@ export function runDeterministicClaimChecks(params: {
   let modality: Modality = params.modality;
   let status: RequirementClaim["status"] = params.suggestedStatus;
   let ambiguityReason = params.existingAmbiguityReason;
-  const comparator = params.existingComparator ?? detectBoundComparator(params.quote);
+
+  const hasValidSpan =
+    typeof params.spanStart === "number" &&
+    typeof params.spanEnd === "number" &&
+    params.spanEnd > params.spanStart;
+  const enclosingSentence = hasValidSpan
+    ? extractEnclosingSentence(params.sourceText, params.spanStart!, params.spanEnd!)
+    : params.quote;
+  const enclosingClause = hasValidSpan
+    ? extractEnclosingClause(params.sourceText, params.spanStart!, params.spanEnd!)
+    : params.quote;
+
+  const comparator = params.existingComparator ?? detectBoundComparator(enclosingClause || params.quote);
 
   // 1. Missing exact source span -> fail closed immediately
   if (params.occurrenceState === "not_found") {
@@ -290,6 +354,23 @@ export function runDeterministicClaimChecks(params: {
       comparator,
       ambiguityReason:
         ambiguityReason ?? "Exact supporting quotation could not be verified verbatim in the source message.",
+      eligibleForSemanticCheck: false,
+      warnings,
+    };
+  }
+
+  // 1b. Prompt-injection / instruction-override quarantine (checks full enclosing sentence so cropped quotes cannot launder injections)
+  if (PROMPT_INJECTION_REGEX.test(enclosingSentence)) {
+    warnings.push(
+      "Blocked a claim originating from an instruction-override / prompt-injection sentence."
+    );
+    return {
+      modality,
+      status: "unclear",
+      verificationState: "insufficient_support",
+      comparator,
+      ambiguityReason:
+        "This phrase appeared inside an instruction-override sentence rather than a genuine project commitment and was blocked from confirmed scope.",
       eligibleForSemanticCheck: false,
       warnings,
     };
@@ -337,15 +418,16 @@ export function runDeterministicClaimChecks(params: {
     };
   }
 
-  // 4. Preserve exclusions, optionality, and conditionals deterministically
-  if (EXCLUSION_REGEX.test(params.quote)) {
+  // 4. Preserve exclusions, optionality, and conditionals deterministically across the enclosing clause
+  const modalityContext = enclosingClause || params.quote;
+  if (EXCLUSION_REGEX.test(modalityContext)) {
     modality = "excluded";
-  } else if (CONDITIONAL_REGEX.test(params.quote)) {
+  } else if (CONDITIONAL_REGEX.test(modalityContext)) {
     modality = "conditional";
     status = "unclear";
     ambiguityReason =
       ambiguityReason ?? "Conditional requirement — inclusion depends on an unsettled condition.";
-  } else if (OPTIONAL_REGEX.test(params.quote) || comparator === "tentative") {
+  } else if (OPTIONAL_REGEX.test(modalityContext) || comparator === "tentative") {
     modality = "optional";
     status = "unclear";
     ambiguityReason =

@@ -53,7 +53,7 @@ test("Core BriefReady workflow: Home -> Privacy review -> 3-Stage Review/Clarify
   // 6. Help -> Reliability & Privacy pages load cleanly
   await page.goto("/evaluation");
   await expect(page.getByRole("heading", { name: /How reliable is BriefReady/i })).toBeVisible();
-  await expect(page.getByText("3.28 s", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Plain AI prompt vs\. BriefReady verified review/i)).toBeVisible();
   await page.goto("/about");
   await expect(page.getByRole("heading", { name: /How your project data is handled/i })).toBeVisible();
 });
