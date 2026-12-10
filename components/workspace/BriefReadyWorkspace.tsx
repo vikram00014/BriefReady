@@ -867,7 +867,7 @@ export function BriefReadyWorkspace() {
           </div>
 
           {/* Two-column Desktop Layout (Original message left, active stage right) */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 print:block">
             <aside
               aria-label="Original source and evidence"
               className="no-print hidden lg:col-span-5 lg:block"
@@ -882,7 +882,7 @@ export function BriefReadyWorkspace() {
               </div>
             </aside>
 
-            <div className="space-y-4 lg:col-span-7">
+            <div className="space-y-4 lg:col-span-7 print:w-full">
               <div className="no-print">
                 <ReadinessCard
                   readiness={readiness}

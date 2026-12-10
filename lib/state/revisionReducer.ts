@@ -225,7 +225,7 @@ export function editClaimInRevision(
     revisionId: nextRevisionId(current),
     parentRevisionId: current.revisionId,
     claims,
-    changeSummary: `Edited requirement ${claimId}`,
+    changeSummary: "Edited requirement",
     createdAt: now,
   };
 }
@@ -291,7 +291,7 @@ export function addManualClaimToRevision(
     parentRevisionId: current.revisionId,
     evidence,
     claims: [...current.claims, newClaim],
-    changeSummary: `Added ${params.provenance === "user_decision" ? "user decision" : "manual requirement"} ${claimId}`,
+    changeSummary: `Added ${params.provenance === "user_decision" ? "your suggestion" : "requirement"}`,
     createdAt: now,
   };
 }

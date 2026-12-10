@@ -211,7 +211,7 @@ mark.evidence-conflict {
     color: #111111 !important;
   }
   main {
-    padding: 0 !important;
+    padding: 8mm 10mm !important;
     max-width: 100% !important;
   }
   .card-surface {
