@@ -1,91 +1,134 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Laptop, CloudUpload, Trash2, ShieldAlert } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Privacy & Method | BriefReady",
+  title: "Privacy & Data Control | BriefReady",
   description:
-    "How BriefReady's EvidenceLock, Privacy Shield, and ScopeGap pipeline work, plus honest limitations and data handling.",
+    "Plain-language overview of what stays on your device, what is sent to the AI provider, and how to delete your saved drafts.",
 };
 
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-2">
-        <div className="kicker">Responsible Design &amp; Architecture</div>
-        <h1 className="font-editorial m-0 text-3xl text-[var(--deep)]">
-          How BriefReady works — and what it refuses to assume
+        <span className="inline-flex items-center rounded-full border border-[var(--mist)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--emerald)]">
+          Privacy &amp; data control
+        </span>
+        <h1 className="font-display m-0 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
+          How your project data is handled
         </h1>
         <p className="text-sm text-[var(--muted)]">
-          BriefReady is built as a hybrid AI requirement compiler rather than a free-form brief writer. Every confirmed
-          requirement must survive both deterministic source checks and batched semantic verification.
+          BriefReady is designed so you can review client requests without creating an account or storing client emails
+          in a cloud database.
         </p>
       </div>
 
-      <section className="space-y-3 rounded-lg border border-[var(--line)] bg-[var(--paper-elevated)] p-5 text-sm">
-        <h2 className="font-editorial m-0 text-xl text-[var(--deep)]">1. Three Core Pillars</h2>
-        <ul className="m-0 list-disc space-y-2 pl-5 text-[var(--ink)]">
-          <li>
-            <strong>EvidenceLock:</strong> Locates exact UTF-16 character offsets server-side (never trusting LLM-invented
-            offsets), enforces bound comparators (<em>up to</em>, <em>at least</em>, <em>around</em>), blocks unstated
-            vendors (e.g., never turning &ldquo;online payments&rdquo; into &ldquo;Stripe&rdquo;), preserves exclusions
-            and optional wording, and runs a single batched semantic check via <code>gemini-decision-1</code> (0 output
-            tokens).
-          </li>
-          <li>
-            <strong>ScopeGap Intelligence:</strong> Combines linguistic ambiguity guards (protecting proper-noun feature
-            names like &ldquo;Fast Checkout&rdquo;) with modular domain profiles and negative-relevance suppression (no
-            shipping prompts for digital-only stores; no hosting prompts for logo commissions).
-          </li>
-          <li>
-            <strong>Clarification Loop &amp; Scope Guardian:</strong> Records client replies separately from builder
-            decisions, previews scope changes before applying, flags follow-up scope creep with a polite reply draft, and
-            supports full Undo without mutating the original client message.
-          </li>
-        </ul>
-      </section>
+      {/* Prominent free-tier restriction notice */}
+      <div className="flex items-start gap-3 rounded-2xl border border-[#ebd3a7] bg-[var(--amber-bg)] p-4 text-xs leading-relaxed text-[var(--amber-ink)]">
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <p className="m-0">
+          <strong>Important notice for free-tier AI use:</strong> Google&apos;s unpaid Gemini API terms prohibit
+          submitting confidential, sensitive, or personal information, and submitted text may be reviewed to improve
+          Google services. Regional and age eligibility restrictions also apply under Google&apos;s terms. Use synthetic
+          or anonymised examples with AI review, or choose <strong>Review manually without AI</strong> so nothing leaves
+          your browser.
+        </p>
+      </div>
 
-      <section className="space-y-2 rounded-lg border border-[var(--line)] bg-[var(--stone)] p-5 text-sm">
-        <h2 className="font-editorial m-0 text-xl text-[var(--deep)]">2. Privacy Shield &amp; Data Handling</h2>
-        <ul className="m-0 list-disc space-y-1.5 pl-5 text-[var(--ink)]">
-          <li>No user accounts or cloud database are required for the core workflow.</li>
-          <li>
-            Your original message and reversible redaction map remain strictly in your browser. Only the approved redacted
-            payload is sent to our server routes and Google Gemini.
-          </li>
-          <li>
-            <strong>Important free-tier notice:</strong> Do not paste confidential client secrets or real personal data.
-            Unpaid Gemini API traffic may be used by Google to improve its services. Automatic redaction masks common
-            patterns (emails, phone numbers, keys, credentialed URLs) but cannot guarantee full anonymity.
-          </li>
-          <li>
-            Optional local draft saving uses browser <strong>IndexedDB</strong> only when you explicitly click{" "}
-            <em>Save locally</em>, with one-click <em>Clear all local data</em>.
-          </li>
-        </ul>
-      </section>
+      <div className="space-y-4">
+        <section className="card-surface p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--success-bg)] text-[var(--success-ink)]">
+              <Laptop className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h2 className="m-0 text-base font-semibold text-[var(--ink)]">1. What stays on your device</h2>
+          </div>
+          <ul className="mt-3 mb-0 list-disc space-y-1.5 pl-5 text-sm text-[var(--muted)]">
+            <li>Your original unredacted client message and the local masking map never leave your browser.</li>
+            <li>No user account, login, or cloud database is required to review, edit, or copy briefs.</li>
+            <li>
+              If you choose <strong>Review manually without AI</strong>, zero text is transmitted to any external
+              service.
+            </li>
+          </ul>
+        </section>
 
-      <section className="space-y-2 rounded-lg border border-[var(--line)] bg-[var(--paper-elevated)] p-5 text-sm">
-        <h2 className="font-editorial m-0 text-xl text-[var(--deep)]">3. Known Limitations</h2>
-        <ul className="m-0 list-disc space-y-1.5 pl-5 text-[var(--ink)]">
-          <li>
-            AI semantic verification is decision-support, not a mathematical proof of correctness or legal advice. Human
-            review remains essential before signing contracts or quoting fixed prices.
-          </li>
-          <li>
-            In-memory rate limits protect individual serverless instances; free-tier project quotas remain subject to
-            Google AI Studio limits. Manual Review mode remains available if AI quotas are exhausted.
-          </li>
-          <li>
-            Cross-source multi-reply conflict resolution, calibrated decision thresholds on the 20-case calibration split,
-            and full 100-case held-out BriefBench reporting are scheduled for Round 3.
-          </li>
-        </ul>
-      </section>
+        <section className="card-surface p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-subtle)] text-[var(--forest)]">
+              <CloudUpload className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h2 className="m-0 text-base font-semibold text-[var(--ink)]">2. What is sent to the AI provider</h2>
+          </div>
+          <ul className="mt-3 mb-0 list-disc space-y-1.5 pl-5 text-sm text-[var(--muted)]">
+            <li>
+              Before any AI call runs, BriefReady shows an editable preview where emails, phone numbers, API keys, and
+              phrases you select are masked locally.
+            </li>
+            <li>
+              Only the text you explicitly approve is forwarded through our server route to Google Gemini to extract
+              requirements and verify whether the wording supports each claim.
+            </li>
+            <li>Our server routes do not log client message bodies and discard the payload after responding.</li>
+          </ul>
+        </section>
+
+        <section className="card-surface p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--danger-bg)] text-[var(--danger-ink)]">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h2 className="m-0 text-base font-semibold text-[var(--ink)]">
+              3. How to manage or delete your information
+            </h2>
+          </div>
+          <ul className="mt-3 mb-0 list-disc space-y-1.5 pl-5 text-sm text-[var(--muted)]">
+            <li>By default, your workspace lives only in memory and disappears when you close or reload the tab.</li>
+            <li>
+              Saving drafts locally is strictly opt-in (when you click <strong>Save draft</strong>). Saved projects
+              live only in your browser&apos;s local IndexedDB storage.
+            </li>
+            <li>
+              Open <strong>My projects</strong> on the home screen at any time to delete individual drafts or click{" "}
+              <strong>Clear all</strong> to wipe all locally saved data immediately.
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      {/* Progressive disclosure: Architecture & engineering details */}
+      <details className="card-surface p-5 text-xs leading-relaxed text-[var(--muted)]">
+        <summary className="cursor-pointer text-sm font-semibold text-[var(--ink)]">
+          Technical architecture &amp; known limitations
+        </summary>
+        <div className="mt-3 space-y-2.5">
+          <p className="m-0">
+            <strong>Requirement Compiler Pipeline:</strong> Built with Next.js App Router, strict TypeScript, and Zod v4.
+            Server-only routes call <code>gemini-3.5-flash-lite</code> (with <code>gemini-3.1-flash-lite</code>{" "}
+            fallback) using JSON Schema structured outputs, then run deterministic <strong>EvidenceLock</strong> checks
+            (exact server-computed UTF-16 character offsets, bound comparators, currency/numeric checks, unstated vendor
+            guards, exclusion/optionality preservation) followed by one batched semantic verification pass using{" "}
+            <code>gemini-decision-1</code> (0 output tokens).
+          </p>
+          <p className="m-0">
+            <strong>ScopeGap Intelligence &amp; Clarification Loop:</strong> Modular domain profiles suppress irrelevant
+            questions (e.g., hosting for a logo commission, physical shipping for digital-only goods) and rank remaining
+            decisions by conflicts, estimate blockers, and scope impact. Follow-up replies are evaluated separately with
+            clear author attribution and Undo/Redo history.
+          </p>
+          <p className="m-0">
+            <strong>Known limitations:</strong> AI verification is decision-support, not a mathematical guarantee or
+            legal contract review. Human review remains essential before sending quotes. Cross-source multi-reply
+            conflict detection and a full 100-case benchmark are scheduled for Round 3.
+          </p>
+        </div>
+      </details>
 
       <div>
         <Link
           href="/"
-          className="inline-flex min-h-9 items-center rounded-md bg-[var(--deep)] px-4 text-sm font-semibold text-white no-underline hover:bg-[#195342]"
+          className="pressable inline-flex min-h-9 items-center rounded-xl bg-[var(--forest)] px-4 text-sm font-semibold text-white no-underline hover:bg-[#195342]"
         >
           Open Workspace
         </Link>

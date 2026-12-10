@@ -33,13 +33,6 @@ interface CopyButtonProps {
   onCopyFailed?: (text: string) => void;
 }
 
-/**
- * Accessible copy button following modern-web-guidance/copy-button:
- * - Live status bubble sits OUTSIDE the <button> (visible via opacity, never display:none)
- * - Never disables the button during feedback
- * - Avoids VoiceOver duplicate suppression via \u00A0 toggle
- * - Falls back to execCommand + optional selectable fallback callback on denied clipboard
- */
 export function CopyButton({
   getText,
   label,
@@ -92,14 +85,14 @@ export function CopyButton({
 
   const variantClass =
     variant === "primary"
-      ? "bg-[var(--deep)] text-white hover:bg-[#195342] border border-transparent"
+      ? "bg-[var(--forest)] text-white hover:bg-[#195342] border border-transparent shadow-xs"
       : variant === "ghost"
-        ? "bg-transparent text-[var(--ink)] hover:bg-[var(--stone)] border border-transparent"
-        : "bg-[var(--paper)] text-[var(--deep)] border border-[var(--line)] hover:bg-[var(--stone)]";
+        ? "bg-transparent text-[var(--ink)] hover:bg-[var(--surface-subtle)] border border-transparent"
+        : "bg-[var(--surface)] text-[var(--ink)] border border-[var(--mist)] hover:bg-[var(--surface-subtle)]";
 
   const sizeClass =
     size === "sm"
-      ? "min-h-8 min-w-8 px-2.5 py-1 text-xs gap-1.5"
+      ? "min-h-8 min-w-8 px-3 py-1.5 text-xs gap-1.5"
       : "min-h-9 min-w-9 px-3.5 py-1.5 text-sm gap-2";
 
   return (
@@ -111,16 +104,16 @@ export function CopyButton({
         data-copied={status === "copied" ? "" : undefined}
         data-failed={status === "failed" ? "" : undefined}
         className={cn(
-          "pressable inline-flex cursor-pointer items-center justify-center rounded-md font-medium whitespace-nowrap",
+          "pressable inline-flex cursor-pointer items-center justify-center rounded-lg font-medium whitespace-nowrap",
           variantClass,
           sizeClass,
           className
         )}
       >
         {status === "copied" ? (
-          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Check className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" aria-hidden="true" />
         ) : status === "failed" ? (
-          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--danger-ink)]" aria-hidden="true" />
+          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--danger)]" aria-hidden="true" />
         ) : (
           <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
@@ -130,7 +123,7 @@ export function CopyButton({
       <span
         role="status"
         className={cn(
-          "pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 rounded bg-[var(--deep)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow transition-opacity duration-150",
+          "pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 rounded-md bg-[var(--forest)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow transition-opacity duration-150",
           liveText ? "opacity-100" : "opacity-0"
         )}
       >

@@ -46,20 +46,20 @@ export function MobileSourceSheet({
       className="mobile-sheet overflow-hidden"
     >
       <div className="flex max-h-[85dvh] flex-col">
-        <div className="flex items-center justify-between border-b border-[var(--line-soft)] bg-[var(--stone)] px-4 py-3">
-          <h1 id={titleId} className="font-editorial m-0 text-base text-[var(--deep)]">
-            Source Evidence
+        <div className="flex items-center justify-between border-b border-[var(--mist-soft)] bg-[var(--surface)] px-5 py-3.5">
+          <h1 id={titleId} className="m-0 text-base font-semibold text-[var(--ink)]">
+            Original message
           </h1>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Close source evidence"
-            className="pressable inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--paper)]"
+            aria-label="Close original message"
+            className="pressable inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-subtle)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex-1 overflow-y-auto bg-[var(--canvas)] p-4">
           {open && (
             <SourcePane
               sources={sources}

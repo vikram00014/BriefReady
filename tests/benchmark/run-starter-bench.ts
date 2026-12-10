@@ -161,7 +161,13 @@ async function main() {
   }
 
   latencies.sort((a, b) => a - b);
-  const medianMs = latencies[Math.floor(latencies.length / 2)] ?? 0;
+  const mid = Math.floor(latencies.length / 2);
+  const medianMs =
+    latencies.length === 0
+      ? 0
+      : latencies.length % 2 === 1
+        ? latencies[mid]!
+        : (latencies[mid - 1]! + latencies[mid]!) / 2;
 
   const summary = {
     runDate: new Date().toISOString().slice(0, 10),

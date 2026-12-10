@@ -253,7 +253,7 @@ export async function runAnalyzePipeline(
     checklistDoneMap: {},
     scopeAlerts: [],
     freeformNotes: "",
-    changeSummary: "Initial EvidenceLock & ScopeGap analysis",
+    changeSummary: "Initial project review",
     createdAt: now,
     metadata: {
       requestId,

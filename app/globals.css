@@ -1,23 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #fffdf6;
-  --paper-elevated: #fafbf6;
-  --stone: #f3f3ea;
-  --ink: #202f2a;
-  --muted: #4c6258;
-  --deep: #123e32;
-  --green: #115940;
-  --mint: #daefdf;
-  --mint-ink: #15583c;
-  --amber-bg: #f8eccb;
-  --amber-ink: #6d4606;
-  --neutral-bg: #e5e8e2;
-  --neutral-ink: #46594b;
-  --danger-bg: #fce8e6;
-  --danger-ink: #8c1d18;
-  --line: #c4d2c7;
-  --line-soft: #dce5dd;
+  --canvas: #f8f9f6;
+  --surface: #ffffff;
+  --surface-subtle: #f2f5f2;
+  --ink: #17231e;
+  --muted: #55665e;
+  --forest: #123d32;
+  --emerald: #287a60;
+  --mist: #dce3de;
+  --mist-soft: #e9efea;
+  --success: #25865b;
+  --success-bg: #e8f5ee;
+  --success-ink: #175c3e;
+  --amber: #b7791f;
+  --amber-bg: #fdf4e3;
+  --amber-ink: #7c4f0d;
+  --danger: #b94a48;
+  --danger-bg: #fceeed;
+  --danger-ink: #8f2d2b;
+  --neutral-bg: #eef1ef;
+  --neutral-ink: #465750;
 }
 
 * {
@@ -25,33 +28,30 @@
 }
 
 html {
-  background: var(--paper);
+  background: var(--canvas);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--canvas);
   color: var(--ink);
   min-height: 100dvh;
 }
 
-/* Apple-design optical heading scale: tight negative tracking + tight leading on display serif */
-.font-editorial {
-  font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: -0.025em;
+/* Selective editorial serif strictly for wordmark & hero display headline */
+.font-display {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
   line-height: 1.08;
 }
 
-.kicker {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--green);
+.heading-tight {
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 /* Accessible skip link & visually-hidden utility (modern-web-guidance/accessibility) */
@@ -73,22 +73,21 @@ body {
   left: 0.75rem;
   z-index: 100;
   padding: 0.5rem 0.9rem;
-  border-radius: 0.375rem;
-  background: var(--deep);
+  border-radius: 0.5rem;
+  background: var(--forest);
   color: #ffffff;
   font-weight: 600;
   text-decoration: none;
 }
 
-/* High-contrast focus rings (never remove native focus indicators) */
-:where(a:any-link, button, input, textarea, select, [tabindex="0"]):focus-visible {
-  outline: 2.5px solid var(--green);
+:where(a:any-link, button, input, textarea, select, summary, [tabindex="0"]):focus-visible {
+  outline: 2.5px solid var(--emerald);
   outline-offset: 2px;
 }
 
 /* Tactile pointer-down response (apple-design §1) */
 .pressable {
-  transition: transform 100ms ease-out, background-color 150ms ease, border-color 150ms ease;
+  transition: transform 100ms ease-out, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 .pressable:active:not(:disabled) {
   transform: scale(0.98);
@@ -99,15 +98,15 @@ dialog:modal {
   overscroll-behavior: contain;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--paper);
+  border: 1px solid var(--mist);
+  border-radius: 1rem;
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 24px 60px rgba(18, 62, 50, 0.22);
+  box-shadow: 0 24px 64px rgba(18, 61, 50, 0.18);
 }
 
 dialog::backdrop {
-  background: rgba(18, 62, 50, 0.42);
+  background: rgba(23, 35, 30, 0.42);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -118,39 +117,47 @@ dialog.mobile-sheet:modal {
   width: 100%;
   max-width: 100%;
   max-height: 85dvh;
-  border-radius: 1rem 1rem 0 0;
+  border-radius: 1.25rem 1.25rem 0 0;
   border-bottom: 0;
 }
 
-/* Translucent sticky chrome with scroll-edge restraint (apple-design §12) */
+/* Translucent sticky nav bar with crisp subtle border */
 .sticky-chrome {
-  background: rgba(255, 253, 246, 0.86);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px) saturate(150%);
 }
 
-/* Evidence highlights in source pane */
+/* Subtle SaaS card elevation */
+.card-surface {
+  background: var(--surface);
+  border: 1px solid var(--mist);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(23, 35, 30, 0.04), 0 4px 16px rgba(23, 35, 30, 0.025);
+}
+
+/* Evidence highlights in source message */
 mark.evidence-active {
-  background: #cbe8d2;
+  background: #d3f0e1;
   color: var(--ink);
-  border-bottom: 2px solid #2b6f4e;
-  border-radius: 2px;
-  padding: 0 2px;
+  border-bottom: 2px solid var(--success);
+  border-radius: 3px;
+  padding: 1px 3px;
 }
 
 mark.evidence-unclear {
-  background: #f8eccb;
+  background: #fbe8c2;
   color: var(--ink);
-  border-bottom: 2px dotted #9c7624;
-  border-radius: 2px;
-  padding: 0 2px;
+  border-bottom: 2px dotted var(--amber);
+  border-radius: 3px;
+  padding: 1px 3px;
 }
 
 mark.evidence-conflict {
-  background: #fce8e6;
+  background: #f9dad8;
   color: var(--danger-ink);
-  border-bottom: 2px solid #b3261e;
-  border-radius: 2px;
-  padding: 0 2px;
+  border-bottom: 2px solid var(--danger);
+  border-radius: 3px;
+  padding: 1px 3px;
 }
 
 /* Accessibility media queries (apple-design §14) */
@@ -170,25 +177,25 @@ mark.evidence-conflict {
 
 @media (prefers-reduced-transparency: reduce) {
   .sticky-chrome {
-    background: var(--paper);
+    background: var(--surface);
     backdrop-filter: none;
   }
   dialog::backdrop {
-    background: rgba(18, 62, 50, 0.7);
+    background: rgba(23, 35, 30, 0.72);
     backdrop-filter: none;
   }
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --line: #526a5c;
-    --line-soft: #758b7e;
-    --muted: #293d35;
+    --mist: #6d7f76;
+    --mist-soft: #96a69d;
+    --muted: #2d3e37;
   }
   .sticky-chrome {
-    background: var(--paper);
+    background: var(--surface);
     backdrop-filter: none;
-    border-bottom: 2px solid var(--deep);
+    border-bottom: 2px solid var(--forest);
   }
 }
 
@@ -206,5 +213,9 @@ mark.evidence-conflict {
   main {
     padding: 0 !important;
     max-width: 100% !important;
+  }
+  .card-surface {
+    box-shadow: none !important;
+    border: none !important;
   }
 }

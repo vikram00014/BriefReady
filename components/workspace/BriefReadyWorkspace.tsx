@@ -3,20 +3,23 @@
 import {
   AlertCircle,
   AlertOctagon,
+  ArrowRight,
   Check,
   CheckCircle2,
-  ChevronRight,
   CircleDashed,
   Edit3,
   Eye,
   FileUp,
   FolderOpen,
+  Globe,
   HelpCircle,
   Plus,
   Redo2,
   RotateCcw,
   Save,
   ShieldCheck,
+  ShoppingBag,
+  Smartphone,
   Sparkles,
   Trash2,
   Undo2,
@@ -66,14 +69,14 @@ import {
 } from "@/lib/storage/indexedDb";
 import { cn, createId } from "@/lib/utils";
 
-type ActiveTab = "review" | "clarify" | "brief";
+type ActiveStage = "review" | "clarify" | "brief";
 type ClaimFilter = "all" | "confirmed" | "unclear" | "optional_excluded";
 
 export function BriefReadyWorkspace() {
   const [draftText, setDraftText] = useState("");
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [inputError, setInputError] = useState<string | null>(null);
-  const [showPrivacyShield, setShowPrivacyShield] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisStage, setAnalysisStage] = useState("");
@@ -84,16 +87,14 @@ export function BriefReadyWorkspace() {
   const [history, setHistory] = useState<WorkspaceHistoryState>(INITIAL_HISTORY_STATE);
   const revision = history.present;
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>("review");
+  const [activeStage, setActiveStage] = useState<ActiveStage>("review");
   const [claimFilter, setClaimFilter] = useState<ClaimFilter>("all");
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [mobileSourceOpen, setMobileSourceOpen] = useState(false);
 
-  // Inline claim editing
   const [editingClaimId, setEditingClaimId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
 
-  // Manual add requirement drawer
   const [showAddClaim, setShowAddClaim] = useState(false);
   const [newClaimText, setNewClaimText] = useState("");
   const [newClaimQuote, setNewClaimQuote] = useState("");
@@ -103,12 +104,12 @@ export function BriefReadyWorkspace() {
   const [newClaimProvenance, setNewClaimProvenance] =
     useState<RequirementClaim["provenance"]>("original_client");
 
-  // Opt-in local saved drafts (IndexedDB)
+  // Opt-in local projects & opt-in autosave
   const [savedProjects, setSavedProjects] = useState<SavedProjectEntry[]>([]);
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
+  const [autosaveEnabled, setAutosaveEnabled] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
-  // Clipboard denied selectable fallback
   const [fallbackCopyText, setFallbackCopyText] = useState<string | null>(null);
 
   const inputId = useId();
@@ -117,6 +118,17 @@ export function BriefReadyWorkspace() {
   useEffect(() => {
     void listSavedProjects().then(setSavedProjects);
   }, []);
+
+  // Opt-in autosave only when user explicitly turns it on
+  useEffect(() => {
+    if (!autosaveEnabled || !revision) return;
+    const t = setTimeout(() => {
+      void saveProjectLocally(revision).then(async (ok) => {
+        if (ok) setSavedProjects(await listSavedProjects());
+      });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [autosaveEnabled, revision]);
 
   const readiness = useMemo(() => (revision ? computeReadiness(revision) : null), [revision]);
 
@@ -139,7 +151,7 @@ export function BriefReadyWorkspace() {
   const handleLoadFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > 100_000) {
-      setInputError("Local text file is too large (max 100 KB). Paste the key excerpt instead.");
+      setInputError("File is too large (max 100 KB). Paste the key section instead.");
       return;
     }
     const reader = new FileReader();
@@ -152,9 +164,9 @@ export function BriefReadyWorkspace() {
     reader.readAsText(file);
   };
 
-  const openPrivacyShield = () => {
+  const openPrivacyModal = () => {
     if (!draftText.trim()) {
-      setInputError("Paste a client project request first (or load one of the synthetic examples below).");
+      setInputError("Paste a client message first, or pick an example below.");
       return;
     }
     if (draftText.length > MAX_SOURCE_LENGTH) {
@@ -163,20 +175,20 @@ export function BriefReadyWorkspace() {
     }
     setInputError(null);
     setApiError(null);
-    setShowPrivacyShield(true);
+    setShowPrivacyModal(true);
   };
 
   const startManualReview = () => {
     if (!draftText.trim()) {
-      setInputError("Paste a project request first to open Manual Review.");
+      setInputError("Paste a client message first to start a manual review.");
       return;
     }
     const manualRev = createManualRevision(draftText.trim());
     setHistory({ past: [], present: manualRev, future: [], activeOperationId: null });
     setSelectedClaimId(null);
-    setActiveTab("review");
+    setActiveStage("review");
     setApiError(null);
-    setShowPrivacyShield(false);
+    setShowPrivacyModal(false);
   };
 
   const runAnalysis = async (approved: {
@@ -184,10 +196,10 @@ export function BriefReadyWorkspace() {
     redactedText: string;
     segments: RedactionSegment[];
   }) => {
-    setShowPrivacyShield(false);
+    setShowPrivacyModal(false);
     setApiError(null);
     setIsAnalyzing(true);
-    setAnalysisStage("Validating input & extracting atomic requirements with Gemini...");
+    setAnalysisStage("Reading client request and extracting requirements...");
 
     const operationId = createId("op");
     const sourceId = createId("src");
@@ -196,10 +208,9 @@ export function BriefReadyWorkspace() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Honest stage hint update while awaiting response (no fake completion!)
     const stageTimer = setTimeout(() => {
       if (activeOpRef.current === operationId) {
-        setAnalysisStage("Running EvidenceLock exact span checks & Gemini Decision 1 verification...");
+        setAnalysisStage("Checking each requirement against the original wording...");
       }
     }, 1800);
 
@@ -217,13 +228,11 @@ export function BriefReadyWorkspace() {
       });
 
       const data = await resp.json();
-
-      // Stale / cancelled operation guard
       if (activeOpRef.current !== operationId) return;
 
       if (!resp.ok || !data.ok) {
         setApiError({
-          message: data.message ?? "Analysis could not complete. Your draft is preserved.",
+          message: data.message ?? "Review could not complete right now. Your text is safe.",
           allowManualFallback: data.allowManualFallback !== false,
         });
         return;
@@ -242,7 +251,7 @@ export function BriefReadyWorkspace() {
         activeOperationId: operationId,
       });
       setSelectedClaimId(hydrated.claims[0]?.id ?? null);
-      setActiveTab("review");
+      setActiveStage("review");
     } catch (err) {
       if ((err as Error)?.name === "AbortError") {
         setAnalysisStage("");
@@ -250,7 +259,7 @@ export function BriefReadyWorkspace() {
       }
       if (activeOpRef.current === operationId) {
         setApiError({
-          message: "Could not reach the analysis route. Your input is preserved — retry or switch to Manual Review.",
+          message: "Could not reach the review service. Your text is preserved — retry or review manually.",
           allowManualFallback: true,
         });
       }
@@ -304,7 +313,7 @@ export function BriefReadyWorkspace() {
         parentRevisionId: rev.revisionId,
         categoryOverride: nextCategory,
         issues: [...regeneratedOpen, ...preservedResolved],
-        changeSummary: `Switched profile to ${DOMAIN_PROFILES[nextCategory].label}`,
+        changeSummary: `Switched project type to ${DOMAIN_PROFILES[nextCategory].label}`,
         createdAt: new Date().toISOString(),
       };
     });
@@ -320,7 +329,7 @@ export function BriefReadyWorkspace() {
           ...rev.evidence,
           [evidenceId]: { ...ev, start, end, occurrenceState: "disambiguated" },
         },
-        changeSummary: `Selected exact source occurrence for ${evidenceId}`,
+        changeSummary: "Updated highlighted source phrase",
       };
     });
   };
@@ -329,11 +338,12 @@ export function BriefReadyWorkspace() {
     if (!revision) return;
     const ok = await saveProjectLocally(revision);
     if (ok) {
+      setAutosaveEnabled(true);
       setSavedProjects(await listSavedProjects());
-      setSaveFeedback("Saved locally in this browser");
+      setSaveFeedback("Saved on device");
       setTimeout(() => setSaveFeedback(null), 2200);
     } else {
-      setSaveFeedback("Browser storage unavailable — use Export .md");
+      setSaveFeedback("Storage blocked — use Export");
       setTimeout(() => setSaveFeedback(null), 3000);
     }
   };
@@ -343,30 +353,35 @@ export function BriefReadyWorkspace() {
     return revision.claims.filter((c) => {
       if (claimFilter === "all") return true;
       if (claimFilter === "confirmed") return c.status === "confirmed" && c.modality !== "excluded";
-      if (claimFilter === "unclear") return c.status === "unclear" && c.modality !== "optional" && c.modality !== "conditional";
+      if (claimFilter === "unclear")
+        return c.status === "unclear" && c.modality !== "optional" && c.modality !== "conditional";
       return c.modality === "optional" || c.modality === "conditional" || c.modality === "excluded";
     });
   }, [revision, claimFilter]);
 
+  const presetIcon = (kind: "website" | "store" | "mobile") => {
+    if (kind === "website") return <Globe className="h-4 w-4 text-[var(--emerald)]" aria-hidden="true" />;
+    if (kind === "store") return <ShoppingBag className="h-4 w-4 text-[var(--emerald)]" aria-hidden="true" />;
+    return <Smartphone className="h-4 w-4 text-[var(--emerald)]" aria-hidden="true" />;
+  };
+
   return (
     <div className="space-y-6">
-      {/* Privacy Shield native modal */}
       <PrivacyShieldDialog
-        open={showPrivacyShield}
+        open={showPrivacyModal}
         originalText={draftText}
-        onCancel={() => setShowPrivacyShield(false)}
+        onCancel={() => setShowPrivacyModal(false)}
         onApprove={runAnalysis}
         onManualReview={startManualReview}
       />
 
-      {/* Clipboard denied selectable fallback */}
       {fallbackCopyText && (
         <div
           role="alert"
-          className="rounded-lg border border-[#d7c28a] bg-[var(--amber-bg)]/70 p-4 text-xs text-[var(--amber-ink)]"
+          className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] p-4 text-xs text-[var(--amber-ink)]"
         >
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <strong>Clipboard access was blocked by your browser — copy directly from below:</strong>
+            <strong>Your browser blocked clipboard access — copy directly from below:</strong>
             <button
               type="button"
               onClick={() => setFallbackCopyText(null)}
@@ -380,35 +395,32 @@ export function BriefReadyWorkspace() {
             rows={5}
             value={fallbackCopyText}
             onFocus={(e) => e.currentTarget.select()}
-            className="w-full rounded border border-[var(--line)] bg-[var(--paper)] p-2 font-mono text-xs text-[var(--ink)]"
+            className="w-full rounded-lg border border-[var(--mist)] bg-[var(--surface)] p-2.5 font-mono text-xs text-[var(--ink)]"
           />
         </div>
       )}
 
-      {/* STAGE 1: CAPTURE / INTAKE VIEW (Shown immediately when no active review is open) */}
+      {/* =================================================================== */}
+      {/* HOME INTAKE SCREEN — Calm, immediately usable, zero jargon          */}
+      {/* =================================================================== */}
       {!revision && (
-        <div className="mx-auto max-w-4xl space-y-6">
-          <div className="space-y-2">
-            <div className="kicker">Evidence-Driven Scope Intelligence · No Login Required</div>
-            <h1 className="font-editorial m-0 text-3xl text-[var(--deep)] sm:text-4xl">
-              Never agree to a project you don&apos;t fully understand.
+        <div className="mx-auto max-w-3xl space-y-7 pt-2 sm:pt-4">
+          <div className="space-y-2.5 text-center">
+            <span className="inline-flex items-center rounded-full border border-[var(--mist)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--emerald)] shadow-2xs">
+              Start every project with clarity.
+            </span>
+            <h1 className="font-display m-0 text-4xl font-semibold text-[var(--forest)] sm:text-[2.85rem]">
+              Know what your client really wants.
             </h1>
-            <p className="max-w-2xl text-sm text-[var(--muted)] sm:text-base">
-              Paste a messy client email, chat message, or meeting note. BriefReady separates{" "}
-              <strong className="text-[var(--ink)]">Confirmed requirements</strong> from{" "}
-              <strong className="text-[var(--ink)]">Unclear wording</strong> and{" "}
-              <strong className="text-[var(--ink)]">Missing decisions</strong>, cites exact original phrases, and
-              builds an editable brief and client checklist without inventing assumptions.
+            <p className="mx-auto max-w-xl text-sm text-[var(--muted)] sm:text-base">
+              Turn messy client messages into clear requirements, actionable questions and a professional project brief.
             </p>
           </div>
 
-          <section
-            aria-label="Project request intake"
-            className="rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] p-5 shadow-xs"
-          >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor={inputId} className="text-sm font-semibold text-[var(--deep)]">
-                Paste client project request
+          <section aria-label="Client request intake" className="card-surface p-5 sm:p-6">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor={inputId} className="text-sm font-semibold text-[var(--ink)]">
+                Client request
               </label>
 
               <div className="flex items-center gap-2">
@@ -422,10 +434,10 @@ export function BriefReadyWorkspace() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--deep)] hover:bg-[var(--stone)]"
+                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
-                  <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  Load .txt / .md
+                  <FileUp className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                  Import file
                 </button>
 
                 {savedProjects.length > 0 && (
@@ -433,10 +445,10 @@ export function BriefReadyWorkspace() {
                     type="button"
                     onClick={() => setShowSavedDrawer((v) => !v)}
                     aria-expanded={showSavedDrawer}
-                    className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--deep)] hover:bg-[var(--stone)]"
+                    className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                   >
-                    <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    Saved drafts ({savedProjects.length})
+                    <FolderOpen className="h-3.5 w-3.5 text-[var(--emerald)]" aria-hidden="true" />
+                    My projects ({savedProjects.length})
                   </button>
                 )}
               </div>
@@ -444,25 +456,27 @@ export function BriefReadyWorkspace() {
 
             <textarea
               id={inputId}
-              rows={7}
+              rows={6}
               value={draftText}
               onChange={(e) => {
                 setDraftText(e.target.value);
                 if (inputError) setInputError(null);
               }}
-              aria-describedby="intake-privacy-hint"
-              placeholder='e.g., "Build a four-page bakery website. We will send the photos. Make it modern and launch soon. Maybe add a gallery later. No online ordering at launch."'
-              className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] p-3.5 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
+              aria-describedby="intake-privacy-note"
+              placeholder="Paste a client email, WhatsApp message or meeting notes here..."
+              className="w-full rounded-xl border border-[var(--mist)] bg-[var(--canvas)] p-3.5 text-[15px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/65 focus:bg-[var(--surface)]"
             />
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-              <span id="intake-privacy-hint" className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--green)]" aria-hidden="true" />
-                Privacy Shield lets you redact emails, phone numbers, or secrets locally before AI sees anything.
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+              <span id="intake-privacy-note" className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--emerald)]" aria-hidden="true" />
+                Review sensitive details before analysis.
               </span>
-              <span className="font-mono">
-                {draftText.length.toLocaleString()} / {MAX_SOURCE_LENGTH.toLocaleString()} chars
-              </span>
+              {draftText.length > 0 && (
+                <span className="font-mono text-[11px]">
+                  {draftText.length.toLocaleString()} / {MAX_SOURCE_LENGTH.toLocaleString()}
+                </span>
+              )}
             </div>
 
             {inputError && (
@@ -474,7 +488,7 @@ export function BriefReadyWorkspace() {
             {apiError && (
               <div
                 role="alert"
-                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e3b8b5] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-ink)]"
+                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#efc9c7] bg-[var(--danger-bg)] p-3.5 text-xs text-[var(--danger-ink)]"
               >
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -484,53 +498,52 @@ export function BriefReadyWorkspace() {
                   <button
                     type="button"
                     onClick={startManualReview}
-                    className="pressable shrink-0 cursor-pointer rounded-md bg-[var(--paper)] px-3 py-1.5 font-semibold text-[var(--deep)] ring-1 ring-[var(--line)] hover:bg-[var(--stone)]"
+                    className="pressable shrink-0 cursor-pointer rounded-lg bg-[var(--surface)] px-3 py-1.5 font-semibold text-[var(--ink)] ring-1 ring-[var(--mist)] hover:bg-[var(--surface-subtle)]"
                   >
-                    Continue in Manual Review
+                    Review manually
                   </button>
                 )}
               </div>
             )}
 
-            {/* Honest real-time analysis progress */}
             {isAnalyzing && (
-              <div className="mt-4 space-y-2 rounded-lg border border-[var(--line)] bg-[var(--stone)] p-3.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--deep)]">
+              <div className="mt-4 space-y-2 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink)]">
                   <span>{analysisStage}</span>
                   <button
                     type="button"
                     onClick={cancelAnalysis}
-                    className="pressable cursor-pointer rounded border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)]"
+                    className="pressable cursor-pointer rounded-md border border-[var(--mist)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger-ink)]"
                   >
                     Cancel
                   </button>
                 </div>
                 <progress
-                  aria-label="Analyzing project request"
-                  className="h-2 w-full overflow-hidden rounded-full accent-[var(--green)]"
+                  aria-label="Reviewing project request"
+                  className="h-1.5 w-full overflow-hidden rounded-full accent-[var(--emerald)]"
                 />
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-col items-center gap-2.5 sm:flex-row sm:justify-between">
+              <div className="flex w-full flex-col items-center gap-2.5 sm:w-auto sm:flex-row">
                 <button
                   type="button"
                   disabled={isAnalyzing}
-                  onClick={openPrivacyShield}
-                  className="pressable inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-[var(--deep)] px-5 text-sm font-semibold text-white hover:bg-[#195342] disabled:opacity-50"
+                  onClick={openPrivacyModal}
+                  className="pressable inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--forest)] px-5 text-sm font-semibold text-white shadow-xs hover:bg-[#195342] disabled:opacity-50 sm:w-auto"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  {isAnalyzing ? "Analyzing..." : "Analyze Request"}
+                  {isAnalyzing ? "Reviewing..." : "Review project request"}
                 </button>
 
                 <button
                   type="button"
                   disabled={isAnalyzing}
                   onClick={startManualReview}
-                  className="pressable inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-[var(--line)] bg-[var(--paper)] px-4 text-sm font-medium text-[var(--deep)] hover:bg-[var(--stone)] disabled:opacity-50"
+                  className="pressable inline-flex min-h-9 cursor-pointer items-center px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-50"
                 >
-                  Manual Review (No AI)
+                  Or review manually without AI
                 </button>
               </div>
 
@@ -544,47 +557,44 @@ export function BriefReadyWorkspace() {
                   }}
                   className="pressable inline-flex min-h-8 cursor-pointer items-center text-xs text-[var(--muted)] hover:text-[var(--ink)]"
                 >
-                  Clear input
+                  Clear
                 </button>
               )}
             </div>
           </section>
 
-          {/* Saved local drafts drawer (opt-in IndexedDB) */}
+          {/* Saved local projects drawer */}
           {showSavedDrawer && savedProjects.length > 0 && (
-            <section
-              aria-label="Locally saved drafts"
-              className="rounded-xl border border-[var(--line)] bg-[var(--stone)] p-4"
-            >
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h2 className="font-editorial m-0 text-base text-[var(--deep)]">
-                  Saved Drafts on This Device (IndexedDB)
+            <section aria-label="My saved projects" className="card-surface p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="m-0 text-sm font-semibold text-[var(--ink)]">
+                  My projects (saved on this device)
                 </h2>
                 <button
                   type="button"
                   onClick={async () => {
-                    if (window.confirm("Delete all locally saved BriefReady drafts on this device?")) {
+                    if (window.confirm("Remove all saved BriefReady projects from this browser?")) {
                       await clearAllSavedProjects();
                       setSavedProjects([]);
                       setShowSavedDrawer(false);
                     }
                   }}
-                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 text-xs font-medium text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
+                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear all local data
+                  Clear all
                 </button>
               </div>
               <ul className="m-0 list-none space-y-2 p-0">
                 {savedProjects.map((entry) => (
                   <li
                     key={entry.projectId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-3.5 py-2.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] px-3.5 py-2.5 text-sm"
                   >
                     <div>
-                      <div className="font-semibold text-[var(--deep)]">{entry.title}</div>
-                      <div className="text-[11px] text-[var(--muted)]">
-                        Saved {new Date(entry.updatedAt).toLocaleString()} · {entry.revision.claims.length} claims
+                      <div className="font-semibold text-[var(--ink)]">{entry.title}</div>
+                      <div className="text-xs text-[var(--muted)]">
+                        Updated {new Date(entry.updatedAt).toLocaleString()}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -600,18 +610,18 @@ export function BriefReadyWorkspace() {
                           setSelectedClaimId(entry.revision.claims[0]?.id ?? null);
                           setShowSavedDrawer(false);
                         }}
-                        className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-md bg-[var(--deep)] px-3 text-xs font-semibold text-white"
+                        className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-[var(--forest)] px-3 text-xs font-semibold text-white"
                       >
                         Open
                       </button>
                       <button
                         type="button"
-                        aria-label={`Delete saved draft ${entry.title}`}
+                        aria-label={`Delete ${entry.title}`}
                         onClick={async () => {
                           await deleteSavedProject(entry.projectId);
                           setSavedProjects(await listSavedProjects());
                         }}
-                        className="pressable inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--line-soft)] text-[var(--muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)]"
+                        className="pressable inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--mist)] text-[var(--muted)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -622,10 +632,10 @@ export function BriefReadyWorkspace() {
             </section>
           )}
 
-          {/* Synthetic 1-Click Demo Presets */}
-          <section aria-labelledby="presets-heading" className="space-y-2.5">
-            <h2 id="presets-heading" className="kicker m-0">
-              Try a Synthetic Example Request (1-Click Load)
+          {/* Explore an example — clean, realistic project types */}
+          <section aria-labelledby="examples-heading" className="space-y-3">
+            <h2 id="examples-heading" className="m-0 text-xs font-semibold text-[var(--muted)]">
+              Explore an example
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {DEMO_PRESETS.map((preset) => (
@@ -639,17 +649,20 @@ export function BriefReadyWorkspace() {
                     setApiError(null);
                   }}
                   className={cn(
-                    "pressable flex cursor-pointer flex-col items-start rounded-lg border p-3.5 text-left transition-colors",
+                    "pressable flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all",
                     activePresetId === preset.id
-                      ? "border-[var(--green)] bg-[var(--mint)]/35"
-                      : "border-[var(--line)] bg-[var(--paper-elevated)] hover:bg-[var(--stone)]"
+                      ? "border-[var(--emerald)] bg-[var(--success-bg)]/40 shadow-xs"
+                      : "border-[var(--mist)] bg-[var(--surface)] hover:border-[var(--emerald)]/60 hover:shadow-xs"
                   )}
                 >
-                  <span className="rounded bg-[var(--stone)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--green)]">
-                    {preset.badge}
-                  </span>
-                  <span className="mt-1.5 text-sm font-semibold text-[var(--deep)]">{preset.label}</span>
-                  <span className="mt-1 text-xs text-[var(--muted)]">{preset.description}</span>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-subtle)]">
+                      {presetIcon(preset.icon)}
+                    </span>
+                    <span className="text-xs font-medium text-[var(--emerald)]">Try example →</span>
+                  </div>
+                  <span className="mt-3 text-sm font-semibold text-[var(--ink)]">{preset.label}</span>
+                  <span className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{preset.subtitle}</span>
                 </button>
               ))}
             </div>
@@ -657,10 +670,11 @@ export function BriefReadyWorkspace() {
         </div>
       )}
 
-      {/* STAGE 2–4: ACTIVE SPLIT-PANE REVIEW WORKSPACE */}
+      {/* =================================================================== */}
+      {/* 3-STAGE RESULTS WORKSPACE: 1. Review -> 2. Clarify -> 3. Final brief */}
+      {/* =================================================================== */}
       {revision && readiness && (
-        <div className="space-y-4">
-          {/* Mobile Source Sheet */}
+        <div className="space-y-5">
           <MobileSourceSheet
             open={mobileSourceOpen}
             sources={revision.sources}
@@ -670,36 +684,29 @@ export function BriefReadyWorkspace() {
             onSelectOccurrence={handleSelectOccurrence}
           />
 
-          {/* Top Workspace Action Bar */}
-          <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] px-4 py-3 shadow-xs">
+          {/* Clean top project header bar */}
+          <div className="no-print card-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-editorial m-0 truncate text-xl text-[var(--deep)]">
+                <h1 className="heading-tight m-0 truncate text-lg font-semibold text-[var(--ink)] sm:text-xl">
                   {revision.projectTitle}
                 </h1>
-                <span className="rounded bg-[var(--stone)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--muted)]">
-                  {revision.revisionId}
-                </span>
-                {revision.metadata && (
-                  <span className="rounded bg-[var(--mint)]/60 px-2 py-0.5 text-[11px] font-medium text-[var(--mint-ink)]">
-                    {revision.metadata.mode === "ai_verified"
-                      ? `EvidenceLock · ${(revision.metadata.latencyMs / 1000).toFixed(1)}s`
-                      : revision.metadata.mode === "manual"
-                        ? "Manual Review"
-                        : "Exact-Match Only (Verifier Offline)"}
+                {revision.metadata?.mode === "manual" && (
+                  <span className="rounded-full bg-[var(--neutral-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neutral-ink)]">
+                    Manual mode
                   </span>
                 )}
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-                <label htmlFor="category-override" className="font-medium">
-                  Profile:
+                <label htmlFor="category-override" className="visually-hidden">
+                  Project type
                 </label>
                 <select
                   id="category-override"
                   value={revision.categoryOverride ?? revision.category}
                   onChange={(e) => handleCategoryChange(e.target.value as ProjectCategory)}
-                  className="rounded border border-[var(--line-soft)] bg-[var(--paper)] px-2 py-0.5 text-xs font-medium text-[var(--deep)]"
+                  className="rounded-md border border-[var(--mist)] bg-[var(--canvas)] px-2 py-0.5 text-xs font-medium text-[var(--ink)]"
                 >
                   {Object.values(DOMAIN_PROFILES).map((p) => (
                     <option key={p.id} value={p.id}>
@@ -717,7 +724,7 @@ export function BriefReadyWorkspace() {
                 disabled={history.past.length === 0}
                 onClick={() => setHistory(undoRevision)}
                 aria-label="Undo last change"
-                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone)] disabled:opacity-40"
+                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-40"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Undo
@@ -728,7 +735,7 @@ export function BriefReadyWorkspace() {
                 disabled={history.future.length === 0}
                 onClick={() => setHistory(redoRevision)}
                 aria-label="Redo change"
-                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone)] disabled:opacity-40"
+                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-40"
               >
                 <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Redo
@@ -737,10 +744,10 @@ export function BriefReadyWorkspace() {
               <button
                 type="button"
                 onClick={handleSaveLocally}
-                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--deep)] hover:bg-[var(--stone)]"
+                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
               >
-                <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                {saveFeedback ?? "Save locally"}
+                <Save className="h-3.5 w-3.5 text-[var(--emerald)]" aria-hidden="true" />
+                {saveFeedback ?? (autosaveEnabled ? "Autosaving" : "Save draft")}
               </button>
 
               <CopyButton
@@ -757,23 +764,89 @@ export function BriefReadyWorkspace() {
                   setHistory(INITIAL_HISTORY_STATE);
                   setSelectedClaimId(null);
                   setApiError(null);
+                  setAutosaveEnabled(false);
                 }}
-                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--stone)] hover:text-[var(--ink)]"
+                className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                New request
+                New
               </button>
             </div>
           </div>
 
-          {/* Warnings banner if any deterministic guard fired */}
-          {revision.metadata && revision.metadata.warnings.length > 0 && (
-            <div className="no-print rounded-lg border border-[#d7c28a] bg-[var(--amber-bg)]/60 px-4 py-2.5 text-xs text-[var(--amber-ink)]">
-              <strong>EvidenceLock notices:</strong> {revision.metadata.warnings.join(" · ")}
+          {/* 3-Stage Stepper Bar: 1. Review -> 2. Clarify -> 3. Final brief */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Project review stages"
+              className="flex flex-1 gap-1 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-1 sm:max-w-lg"
+            >
+              {(
+                [
+                  { id: "review", step: "1", label: "Review", count: revision.claims.length },
+                  {
+                    id: "clarify",
+                    step: "2",
+                    label: "Clarify",
+                    count: revision.issues.filter((i) => i.state === "open").length,
+                  },
+                  { id: "brief", step: "3", label: "Final brief" },
+                ] as const
+              ).map((tab) => {
+                const selected = activeStage === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveStage(tab.id)}
+                    className={cn(
+                      "relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:text-sm",
+                      selected ? "text-[var(--forest)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    )}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="active-stage-pill"
+                        transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                        className="absolute inset-0 rounded-lg bg-[var(--surface)] shadow-xs ring-1 ring-[var(--mist-soft)]"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold",
+                          selected
+                            ? "bg-[var(--forest)] text-white"
+                            : "bg-[var(--mist)]/70 text-[var(--muted)]"
+                        )}
+                      >
+                        {tab.step}
+                      </span>
+                      <span>{tab.label}</span>
+                      {"count" in tab && (
+                        <span className="text-[11px] font-normal text-[var(--muted)]">({tab.count})</span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-          {/* Split-Pane Layout: Source on Left (sticky desktop), Decisions & Brief on Right */}
+            {activeStage !== "brief" && (
+              <button
+                type="button"
+                onClick={() => setActiveStage(activeStage === "review" ? "clarify" : "brief")}
+                className="pressable inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--forest)] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#195342]"
+              >
+                {activeStage === "review" ? "Continue to client questions" : "Open final brief"}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Two-column Desktop Layout (Original message left, active stage right) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <aside
               aria-label="Original source and evidence"
@@ -794,50 +867,8 @@ export function BriefReadyWorkspace() {
                 <ReadinessCard readiness={readiness} />
               </div>
 
-              {/* Apple-design critically damped spring segmented tabs */}
-              <div
-                role="tablist"
-                aria-label="Workspace sections"
-                className="no-print flex gap-1 rounded-lg border border-[var(--line)] bg-[var(--stone)] p-1"
-              >
-                {(
-                  [
-                    { id: "review", label: `Scope review (${revision.claims.length})` },
-                    {
-                      id: "clarify",
-                      label: `Clarify & Scope Guardian (${revision.issues.filter((i) => i.state === "open").length})`,
-                    },
-                    { id: "brief", label: "Brief & checklist" },
-                  ] as const
-                ).map((tab) => {
-                  const selected = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={cn(
-                        "relative flex-1 cursor-pointer rounded-md px-3 py-2 text-xs font-semibold transition-colors sm:text-sm",
-                        selected ? "text-[var(--deep)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
-                      )}
-                    >
-                      {selected && (
-                        <motion.span
-                          layoutId="active-workspace-tab"
-                          transition={{ type: "spring", bounce: 0, duration: 0.32 }}
-                          className="absolute inset-0 rounded-md bg-[var(--paper)] shadow-xs ring-1 ring-[var(--line-soft)]"
-                        />
-                      )}
-                      <span className="relative z-10">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* TAB 1: SCOPE REVIEW (Claims + EvidenceLock) */}
-              {activeTab === "review" && (
+              {/* STAGE 1: REVIEW */}
+              {activeStage === "review" && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter requirements">
@@ -846,7 +877,7 @@ export function BriefReadyWorkspace() {
                           { id: "all", label: "All" },
                           { id: "confirmed", label: "Confirmed" },
                           { id: "unclear", label: "Unclear" },
-                          { id: "optional_excluded", label: "Optional / Excluded" },
+                          { id: "optional_excluded", label: "Optional & excluded" },
                         ] as const
                       ).map((f) => (
                         <button
@@ -857,8 +888,8 @@ export function BriefReadyWorkspace() {
                           className={cn(
                             "pressable min-h-8 cursor-pointer rounded-full border px-3 text-xs font-medium",
                             claimFilter === f.id
-                              ? "border-[var(--deep)] bg-[var(--deep)] text-white"
-                              : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:bg-[var(--stone)]"
+                              ? "border-[var(--forest)] bg-[var(--forest)] text-white"
+                              : "border-[var(--mist)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)]"
                           )}
                         >
                           {f.label}
@@ -869,20 +900,19 @@ export function BriefReadyWorkspace() {
                     <button
                       type="button"
                       onClick={() => setShowAddClaim((v) => !v)}
-                      className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-semibold text-[var(--deep)] hover:bg-[var(--stone)]"
+                      className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add item
                     </button>
                   </div>
 
-                  {/* Manual Add Requirement Form */}
                   {showAddClaim && (
-                    <div className="space-y-2.5 rounded-lg border border-[var(--green)] bg-[var(--paper-elevated)] p-4">
-                      <h3 className="font-editorial m-0 text-sm text-[var(--deep)]">Add Requirement Manually</h3>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="card-surface space-y-3 border-[var(--emerald)] p-4">
+                      <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">Add a requirement</h3>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <div>
-                          <label htmlFor="new-claim-stmt" className="mb-1 block text-xs font-semibold">
+                          <label htmlFor="new-claim-stmt" className="mb-1 block text-xs font-medium text-[var(--muted)]">
                             Requirement statement
                           </label>
                           <input
@@ -890,21 +920,21 @@ export function BriefReadyWorkspace() {
                             type="text"
                             value={newClaimText}
                             onChange={(e) => setNewClaimText(e.target.value)}
-                            placeholder="e.g., Support dark mode toggle"
-                            className="min-h-9 w-full rounded border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm"
+                            placeholder="e.g., Deliver 4 responsive pages"
+                            className="min-h-9 w-full rounded-lg border border-[var(--mist)] bg-[var(--canvas)] px-3 text-sm"
                           />
                         </div>
                         <div>
-                          <label htmlFor="new-claim-quote" className="mb-1 block text-xs font-semibold">
-                            Exact phrase from original (optional)
+                          <label htmlFor="new-claim-quote" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+                            Exact phrase from message (optional)
                           </label>
                           <input
                             id="new-claim-quote"
                             type="text"
                             value={newClaimQuote}
                             onChange={(e) => setNewClaimQuote(e.target.value)}
-                            placeholder="Exact substring to highlight"
-                            className="min-h-9 w-full rounded border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm"
+                            placeholder="Paste exact words to highlight"
+                            className="min-h-9 w-full rounded-lg border border-[var(--mist)] bg-[var(--canvas)] px-3 text-sm"
                           />
                         </div>
                       </div>
@@ -913,47 +943,47 @@ export function BriefReadyWorkspace() {
                           aria-label="Category"
                           value={newClaimType}
                           onChange={(e) => setNewClaimType(e.target.value as RequirementClaim["type"])}
-                          className="min-h-8 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs"
+                          className="min-h-8 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2 text-xs"
                         >
                           <option value="deliverable">Deliverable</option>
-                          <option value="functional">Functional</option>
+                          <option value="functional">Feature</option>
                           <option value="timeline">Timeline</option>
                           <option value="budget">Budget</option>
                           <option value="responsibility">Responsibility</option>
                           <option value="acceptance">Acceptance</option>
                         </select>
                         <select
-                          aria-label="Actor"
+                          aria-label="Owner"
                           value={newClaimActor}
                           onChange={(e) => setNewClaimActor(e.target.value as RequirementClaim["actor"])}
-                          className="min-h-8 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs"
+                          className="min-h-8 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2 text-xs"
                         >
-                          <option value="builder">Builder</option>
-                          <option value="client">Client</option>
+                          <option value="builder">Your team</option>
+                          <option value="client">Client provides</option>
                           <option value="shared">Shared</option>
                         </select>
                         <select
-                          aria-label="Modality"
+                          aria-label="Commitment level"
                           value={newClaimModality}
                           onChange={(e) => setNewClaimModality(e.target.value as RequirementClaim["modality"])}
-                          className="min-h-8 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs"
+                          className="min-h-8 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2 text-xs"
                         >
-                          <option value="mandatory">Mandatory</option>
+                          <option value="mandatory">Required</option>
                           <option value="optional">Optional</option>
                           <option value="conditional">Conditional</option>
-                          <option value="excluded">Excluded</option>
+                          <option value="excluded">Out of scope</option>
                         </select>
                         <select
-                          aria-label="Provenance"
+                          aria-label="Source"
                           value={newClaimProvenance}
                           onChange={(e) =>
                             setNewClaimProvenance(e.target.value as RequirementClaim["provenance"])
                           }
-                          className="min-h-8 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs"
+                          className="min-h-8 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2 text-xs"
                         >
-                          <option value="original_client">From original request</option>
-                          <option value="client_clarification">Client clarification</option>
-                          <option value="user_decision">Proposed by you</option>
+                          <option value="original_client">From client message</option>
+                          <option value="client_clarification">Client reply</option>
+                          <option value="user_decision">Your suggestion</option>
                         </select>
                       </div>
                       <div className="flex gap-2">
@@ -975,14 +1005,14 @@ export function BriefReadyWorkspace() {
                             setNewClaimQuote("");
                             setShowAddClaim(false);
                           }}
-                          className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-md bg-[var(--deep)] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                          className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-[var(--forest)] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
                         >
                           Add requirement
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowAddClaim(false)}
-                          className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-md border border-[var(--line)] px-3 text-xs"
+                          className="pressable inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-[var(--mist)] px-3 text-xs"
                         >
                           Cancel
                         </button>
@@ -991,8 +1021,8 @@ export function BriefReadyWorkspace() {
                   )}
 
                   {filteredClaims.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[var(--line)] p-6 text-center text-sm text-[var(--muted)]">
-                      No requirements in this filter. Switch filters or click <strong>Add item</strong>.
+                    <div className="rounded-2xl border border-dashed border-[var(--mist)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted)]">
+                      No items in this filter. Switch filters or click <strong>Add item</strong>.
                     </div>
                   ) : (
                     <ul className="m-0 list-none space-y-2.5 p-0">
@@ -1018,7 +1048,7 @@ export function BriefReadyWorkspace() {
                                 ? {
                                     label: "Confirmed",
                                     icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />,
-                                    cls: "bg-[var(--mint)] text-[var(--mint-ink)]",
+                                    cls: "bg-[var(--success-bg)] text-[var(--success-ink)]",
                                   }
                                 : {
                                     label: "Unclear",
@@ -1030,10 +1060,10 @@ export function BriefReadyWorkspace() {
                           <li
                             key={claim.id}
                             className={cn(
-                              "rounded-lg border p-3.5 transition-colors",
+                              "rounded-2xl border p-4 transition-all",
                               isSelected
-                                ? "border-[var(--green)] bg-[#eef7f0] shadow-xs"
-                                : "border-[var(--line)] bg-[var(--paper-elevated)] hover:bg-[var(--stone)]/60"
+                                ? "border-[var(--emerald)] bg-[var(--surface)] shadow-sm ring-1 ring-[var(--emerald)]/20"
+                                : "border-[var(--mist)] bg-[var(--surface)] hover:border-[var(--emerald)]/50"
                             )}
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1044,61 +1074,57 @@ export function BriefReadyWorkspace() {
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}
                                   >
                                     {statusBadge.icon}
                                     {statusBadge.label}
                                   </span>
-                                  <span className="rounded bg-[var(--stone)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--muted)]">
-                                    {claim.type}
-                                  </span>
                                   {claim.modality !== "mandatory" && claim.modality !== "excluded" && (
-                                    <span className="rounded bg-[var(--amber-bg)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--amber-ink)]">
+                                    <span className="rounded-full bg-[var(--amber-bg)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--amber-ink)]">
                                       {claim.modality}
                                     </span>
                                   )}
                                   {claim.actor === "client" && (
-                                    <span className="rounded bg-[#e6eef2] px-1.5 py-0.5 text-[10px] font-semibold text-[#1f4d61]">
-                                      Client responsibility
+                                    <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+                                      Client provides
                                     </span>
                                   )}
                                   {claim.provenance === "client_clarification" && (
-                                    <span className="rounded bg-[var(--mint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mint-ink)]">
-                                      Client clarification
+                                    <span className="rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--success-ink)]">
+                                      From client reply
                                     </span>
                                   )}
                                   {claim.provenance === "user_decision" && (
-                                    <span className="rounded bg-[var(--amber-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--amber-ink)]">
-                                      Proposed by you
+                                    <span className="rounded-full bg-[var(--amber-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--amber-ink)]">
+                                      Your suggestion
                                     </span>
                                   )}
                                 </div>
 
-                                <p className="mt-1.5 mb-0 text-sm font-semibold text-[var(--deep)]">
+                                <p className="mt-2 mb-0 text-[15px] font-semibold text-[var(--ink)]">
                                   {claim.statement}
                                 </p>
 
                                 {ev && (
                                   <p className="mt-1 mb-0 text-xs text-[var(--muted)]">
-                                    Quote: &ldquo;{ev.quote}&rdquo;
-                                    {claim.verificationState === "exact_and_supported" && " · Verified"}
-                                    {claim.verificationState === "stale_after_edit" && " · Edited (re-review)"}
+                                    &ldquo;{ev.quote}&rdquo;
+                                    {claim.verificationState === "stale_after_edit" && " · Edited by you"}
                                   </p>
                                 )}
 
                                 {claim.ambiguityReason && (
-                                  <p className="mt-1 mb-0 text-xs text-[var(--amber-ink)]">{claim.ambiguityReason}</p>
+                                  <p className="mt-1.5 mb-0 text-xs text-[var(--amber-ink)]">{claim.ambiguityReason}</p>
                                 )}
                               </button>
 
-                              <div className="flex shrink-0 items-center gap-1">
+                              <div className="flex shrink-0 items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setSelectedClaimId(claim.id);
                                     setMobileSourceOpen(true);
                                   }}
-                                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs font-medium text-[var(--deep)] lg:hidden"
+                                  className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] lg:hidden"
                                 >
                                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                   Show source
@@ -1111,7 +1137,7 @@ export function BriefReadyWorkspace() {
                                     setEditingClaimId(isEditing ? null : claim.id);
                                     setEditDraft(claim.statement);
                                   }}
-                                  className="pressable inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--deep)]"
+                                  className="pressable inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--mist-soft)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
@@ -1130,7 +1156,7 @@ export function BriefReadyWorkspace() {
                                           })
                                         )
                                       }
-                                      className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--line)] bg-[var(--paper)] px-2 text-xs font-medium text-[var(--mint-ink)] hover:bg-[var(--mint)]/40"
+                                      className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--success-ink)] hover:bg-[var(--success-bg)]/50"
                                     >
                                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                       Confirm
@@ -1140,7 +1166,7 @@ export function BriefReadyWorkspace() {
                             </div>
 
                             {isEditing && (
-                              <div className="mt-2.5 flex flex-col gap-2 border-t border-[var(--line-soft)] pt-2.5 sm:flex-row">
+                              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--mist-soft)] pt-3 sm:flex-row">
                                 <label htmlFor={`edit-${claim.id}`} className="visually-hidden">
                                   Edit requirement text
                                 </label>
@@ -1149,7 +1175,7 @@ export function BriefReadyWorkspace() {
                                   type="text"
                                   value={editDraft}
                                   onChange={(e) => setEditDraft(e.target.value)}
-                                  className="min-h-8 flex-1 rounded border border-[var(--line)] bg-[var(--paper)] px-2.5 text-sm"
+                                  className="min-h-9 flex-1 rounded-lg border border-[var(--mist)] bg-[var(--canvas)] px-3 text-sm"
                                 />
                                 <div className="flex gap-1.5">
                                   <button
@@ -1161,14 +1187,14 @@ export function BriefReadyWorkspace() {
                                       );
                                       setEditingClaimId(null);
                                     }}
-                                    className="pressable min-h-8 cursor-pointer rounded bg-[var(--deep)] px-3 text-xs font-semibold text-white"
+                                    className="pressable min-h-9 cursor-pointer rounded-lg bg-[var(--forest)] px-3 text-xs font-semibold text-white"
                                   >
-                                    Save edit
+                                    Save
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setEditingClaimId(null)}
-                                    className="pressable min-h-8 cursor-pointer rounded border border-[var(--line)] px-2.5 text-xs"
+                                    className="pressable min-h-9 cursor-pointer rounded-lg border border-[var(--mist)] px-2.5 text-xs"
                                   >
                                     Cancel
                                   </button>
@@ -1180,23 +1206,11 @@ export function BriefReadyWorkspace() {
                       })}
                     </ul>
                   )}
-
-                  {/* Quick link to next stage */}
-                  <div className="flex justify-end pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("clarify")}
-                      className="pressable inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md bg-[var(--stone)] px-3.5 text-xs font-semibold text-[var(--deep)] hover:bg-[#e5ebe3]"
-                    >
-                      Next: Clarify open questions ({revision.issues.filter((i) => i.state === "open").length})
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
                 </div>
               )}
 
-              {/* TAB 2: CLARIFY & SCOPE GUARDIAN */}
-              {activeTab === "clarify" && (
+              {/* STAGE 2: CLARIFY */}
+              {activeStage === "clarify" && (
                 <ClarificationPanel
                   revision={revision}
                   suggestedFollowUpDemo={activePreset?.suggestedFollowUp}
@@ -1217,15 +1231,15 @@ export function BriefReadyWorkspace() {
                           ? { ...i, state: "not_applicable", notApplicableReason: reason }
                           : i
                       ),
-                      changeSummary: `Marked ${issueId} not applicable`,
+                      changeSummary: "Skipped non-applicable question",
                       createdAt: new Date().toISOString(),
                     }));
                   }}
                 />
               )}
 
-              {/* TAB 3: DETERMINISTIC BRIEF & CHECKLIST EDITOR */}
-              {activeTab === "brief" && (
+              {/* STAGE 3: FINAL BRIEF */}
+              {activeStage === "brief" && (
                 <BriefEditorPanel
                   revision={revision}
                   onCopyFailed={setFallbackCopyText}
@@ -1251,12 +1265,12 @@ export function BriefReadyWorkspace() {
                         ...rev.checklistDoneMap,
                         [claimId]: !rev.checklistDoneMap[claimId],
                       },
-                      changeSummary: `Toggled delivery checklist item ${claimId}`,
+                      changeSummary: "Updated checklist item",
                     }))
                   }
                   onSelectClaim={(claimId) => {
                     setSelectedClaimId(claimId);
-                    setActiveTab("review");
+                    setActiveStage("review");
                     if (window.innerWidth < 1024) setMobileSourceOpen(true);
                   }}
                 />

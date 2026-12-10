@@ -11,44 +11,50 @@ interface ReadinessCardProps {
 export function ReadinessCard({ readiness }: ReadinessCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  const friendlyStatus =
+    readiness.statusLabel === "Ready for estimate"
+      ? "Ready to quote"
+      : readiness.statusLabel === "Blocked by conflict"
+        ? "Conflicting details"
+        : readiness.statusLabel === "Insufficient information"
+          ? "More detail needed"
+          : "Needs client answers";
+
   const badgeClass =
     readiness.statusLabel === "Ready for estimate"
-      ? "bg-[var(--mint)] text-[var(--mint-ink)]"
+      ? "bg-[var(--success-bg)] text-[var(--success-ink)]"
       : readiness.statusLabel === "Blocked by conflict"
         ? "bg-[var(--danger-bg)] text-[var(--danger-ink)]"
         : "bg-[var(--amber-bg)] text-[var(--amber-ink)]";
 
   return (
-    <section
-      aria-label="Scope Readiness"
-      className="rounded-lg border border-[var(--line)] bg-[var(--paper-elevated)] p-4 shadow-xs"
-    >
+    <section aria-label="Project readiness" className="card-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
-              {readiness.statusLabel}
+            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
+              {friendlyStatus}
             </span>
-            <span className="text-sm font-semibold text-[var(--deep)]">
-              {readiness.resolvedCount} of {readiness.totalApplicable} scope categories resolved
+            <span className="text-sm font-semibold text-[var(--ink)]">
+              {readiness.resolvedCount} of {readiness.totalApplicable} key areas settled
             </span>
-            <span className="font-mono text-xs text-[var(--muted)]">({readiness.scorePercent}%)</span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
-            <span className="inline-flex items-center gap-1 text-[var(--mint-ink)]">
+
+          <div className="mt-2 flex flex-wrap gap-3.5 text-xs text-[var(--muted)]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--success-ink)]">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <strong>{readiness.confirmedCount}</strong> Confirmed
             </span>
-            <span className="inline-flex items-center gap-1 text-[var(--amber-ink)]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--amber-ink)]">
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               <strong>{readiness.unclearCount}</strong> Unclear
             </span>
-            <span className="inline-flex items-center gap-1 text-[var(--neutral-ink)]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--neutral-ink)]">
               <CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />
               <strong>{readiness.missingCount}</strong> Missing
             </span>
             {readiness.contradictionCount > 0 && (
-              <span className="inline-flex items-center gap-1 font-semibold text-[var(--danger-ink)]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--danger-ink)]">
                 <AlertOctagon className="h-3.5 w-3.5" aria-hidden="true" />
                 {readiness.contradictionCount} Conflict{readiness.contradictionCount === 1 ? "" : "s"}
               </span>
@@ -60,9 +66,9 @@ export function ReadinessCard({ readiness }: ReadinessCardProps) {
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--stone)] hover:text-[var(--ink)]"
+          className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
         >
-          <span>Breakdown</span>
+          <span>Details</span>
           {expanded ? (
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
@@ -71,27 +77,25 @@ export function ReadinessCard({ readiness }: ReadinessCardProps) {
         </button>
       </div>
 
-      {/* Transparent weighted progress bar */}
       <div
-        className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--neutral-bg)]"
+        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--neutral-bg)]"
         role="progressbar"
-        aria-label="Applicable scope categories resolved"
+        aria-label="Key project details settled"
         aria-valuenow={readiness.scorePercent}
         aria-valuemin={0}
         aria-valuemax={100}
       >
         <div
-          className="h-full rounded-full bg-[var(--green)] transition-all duration-300"
+          className="h-full rounded-full bg-[var(--emerald)] transition-all duration-300"
           style={{ width: `${readiness.scorePercent}%` }}
         />
       </div>
 
-      {/* Persistent critical blockers — never hidden by a high score */}
       {readiness.criticalBlockers.length > 0 && (
-        <div className="mt-3 rounded-md border border-[#e3b8b5] bg-[var(--danger-bg)]/60 px-3 py-2 text-xs text-[var(--danger-ink)]">
+        <div className="mt-3 rounded-xl border border-[#efc9c7] bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs text-[var(--danger-ink)]">
           <div className="flex items-center gap-1.5 font-semibold">
             <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Open blockers before quoting ({readiness.criticalBlockers.length})
+            Clarify before quoting ({readiness.criticalBlockers.length})
           </div>
           <ul className="mt-1 mb-0 list-disc space-y-0.5 pl-4">
             {readiness.criticalBlockers.map((b, idx) => (
@@ -102,23 +106,23 @@ export function ReadinessCard({ readiness }: ReadinessCardProps) {
       )}
 
       {expanded && readiness.categories.length > 0 && (
-        <ul className="mt-3 grid grid-cols-1 gap-1.5 border-t border-[var(--line-soft)] pt-3 text-xs sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-1.5 border-t border-[var(--mist-soft)] pt-3 text-xs sm:grid-cols-2">
           {readiness.categories.map((cat) => (
             <li
               key={cat.id}
-              className="flex items-center justify-between gap-2 rounded bg-[var(--stone)]/70 px-2.5 py-1.5"
+              className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-subtle)] px-3 py-2"
             >
               <span className="flex items-center gap-1.5 font-medium text-[var(--ink)]">
                 <span
                   aria-hidden="true"
-                  className={cat.resolved ? "text-[var(--mint-ink)]" : "text-[var(--amber-ink)]"}
+                  className={cat.resolved ? "text-[var(--success)]" : "text-[var(--amber)]"}
                 >
                   {cat.resolved ? "✓" : "○"}
                 </span>
                 {cat.label}
               </span>
               <span className="text-[11px] text-[var(--muted)]">
-                {cat.weight}% · {cat.resolved ? "Resolved" : cat.reason}
+                {cat.resolved ? "Settled" : cat.reason}
               </span>
             </li>
           ))}
