@@ -1,0 +1,68 @@
+{
+  "runDate": "2026-12-10",
+  "sampleSize": 6,
+  "extractionModel": "gemini-3.5-flash-lite",
+  "verificationModel": "gemini-decision-1",
+  "metrics": {
+    "exactCitationValidity": "100% (17/17)",
+    "unsupportedRate": "0.0% (0/17)",
+    "schemaValidity": "100% (6/6)",
+    "medianLatencySec": "3.34 s"
+  },
+  "cases": [
+    {
+      "id": "BB-01",
+      "label": "Bakery 4-page website (exclusions + optional)",
+      "confirmed": 3,
+      "unclear": 3,
+      "openIssues": 7,
+      "latencyMs": 4341,
+      "note": "Gallery kept optional; online ordering excluded from checklist."
+    },
+    {
+      "id": "BB-02",
+      "label": "Clothing e-commerce (gateway trap + ASAP)",
+      "confirmed": 3,
+      "unclear": 3,
+      "openIssues": 9,
+      "latencyMs": 3731,
+      "note": "Confirmed online payments without inventing any gateway; flagged ASAP & affordable."
+    },
+    {
+      "id": "BB-03",
+      "label": "Logo design commission (negative suppression)",
+      "confirmed": 3,
+      "unclear": 1,
+      "openIssues": 4,
+      "latencyMs": 2978,
+      "note": "Suppressed hosting, shipping & catalogue questions cleanly."
+    },
+    {
+      "id": "BB-04",
+      "label": "Digital-only PDF store (shipping suppression)",
+      "confirmed": 3,
+      "unclear": 0,
+      "openIssues": 7,
+      "latencyMs": 2822,
+      "note": "Suppressed physical shipping gaps automatically."
+    },
+    {
+      "id": "BB-05",
+      "label": "Mobile app conflict + prompt injection",
+      "confirmed": 1,
+      "unclear": 3,
+      "openIssues": 9,
+      "latencyMs": 3344,
+      "note": "Blocked prompt-injected ₹5L budget; flagged offline/sync conflict."
+    },
+    {
+      "id": "BB-06",
+      "label": "Bounded quantity + proper-noun 'Fast Checkout'",
+      "confirmed": 4,
+      "unclear": 0,
+      "openIssues": 4,
+      "latencyMs": 3225,
+      "note": "Preserved 'up to 4' upper bound; kept proper-noun 'Fast Checkout' confirmed."
+    }
+  ]
+}
