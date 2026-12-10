@@ -8,18 +8,24 @@ import type { RedactionSegment } from "@/lib/schemas/briefready";
 interface PrivacyShieldDialogProps {
   open: boolean;
   originalText: string;
+  title?: string;
+  manualLabel?: string;
+  showManualButton?: boolean;
   onCancel: () => void;
   onApprove: (payload: {
     originalText: string;
     redactedText: string;
     segments: RedactionSegment[];
   }) => void;
-  onManualReview: () => void;
+  onManualReview?: () => void;
 }
 
 export function PrivacyShieldDialog({
   open,
   originalText,
+  title = "Review sensitive information",
+  manualLabel = "Review manually without AI",
+  showManualButton = true,
   onCancel,
   onApprove,
   onManualReview,
@@ -89,7 +95,7 @@ export function PrivacyShieldDialog({
             </div>
             <div>
               <h1 id={titleId} className="heading-tight m-0 text-lg font-semibold text-[var(--ink)]">
-                Review sensitive information
+                {title}
               </h1>
               <p className="mt-0.5 text-xs text-[var(--muted)]">
                 Your original message stays on your device. Check the text below before sending it for AI review.
@@ -111,9 +117,10 @@ export function PrivacyShieldDialog({
           <div className="flex items-start gap-2.5 rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-3.5 py-2.5 text-xs text-[var(--amber-ink)]">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="m-0">
-              <strong>Important privacy notice:</strong> Do not submit confidential client data, passwords, or personal
-              details. This demo uses Google&apos;s free-tier AI service, where submitted text may be reviewed to improve
-              Google services. Automatic masking catches common patterns but cannot guarantee full anonymity.
+              <strong>Important privacy notice:</strong> Do not knowingly submit confidential client data, passwords, or
+              personal details. This demo uses Google&apos;s unpaid Gemini API tier, where submitted text may be
+              reviewed to improve Google services and age (18+) and EEA/UK/Switzerland regional restrictions apply.
+              Automatic masking catches common patterns but cannot guarantee full anonymity.
             </p>
           </div>
 
@@ -183,16 +190,20 @@ export function PrivacyShieldDialog({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mist-soft)] bg-[var(--surface)] px-6 py-3.5">
-          <button
-            type="button"
-            onClick={() => {
-              dialogRef.current?.close();
-              onManualReview();
-            }}
-            className="pressable inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
-          >
-            Review manually without AI
-          </button>
+          {showManualButton && onManualReview ? (
+            <button
+              type="button"
+              onClick={() => {
+                dialogRef.current?.close();
+                onManualReview();
+              }}
+              className="pressable inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              {manualLabel}
+            </button>
+          ) : (
+            <span />
+          )}
 
           <div className="flex items-center gap-2">
             <button

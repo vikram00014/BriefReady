@@ -28,11 +28,11 @@ export default function AboutPage() {
       <div className="flex items-start gap-3 rounded-2xl border border-[#ebd3a7] bg-[var(--amber-bg)] p-4 text-xs leading-relaxed text-[var(--amber-ink)]">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <p className="m-0">
-          <strong>Important notice for free-tier AI use:</strong> Google&apos;s unpaid Gemini API terms prohibit
-          submitting confidential, sensitive, or personal information, and submitted text may be reviewed to improve
-          Google services. Regional and age eligibility restrictions also apply under Google&apos;s terms. Use synthetic
-          or anonymised examples with AI review, or choose <strong>Review manually without AI</strong> so nothing leaves
-          your browser.
+          <strong>Important notice for unpaid AI service use:</strong> Google&apos;s unpaid Gemini API terms prohibit
+          knowingly submitting confidential, sensitive, or personal information, and submitted text may be reviewed to
+          improve Google services. Google&apos;s terms also apply age (18+) and regional eligibility restrictions
+          (including EEA, Switzerland, and UK rules requiring paid services). Use synthetic or anonymised examples with
+          AI review, or choose <strong>Review manually without AI</strong> so no message text leaves your browser.
         </p>
       </div>
 
@@ -48,8 +48,9 @@ export default function AboutPage() {
             <li>Your original unredacted client message and the local masking map never leave your browser.</li>
             <li>No user account, login, or cloud database is required to review, edit, or copy briefs.</li>
             <li>
-              If you choose <strong>Review manually without AI</strong>, zero text is transmitted to any external
-              service.
+              If you choose <strong>Review manually without AI</strong>, zero text is transmitted to any external AI
+              service once the page is loaded (note: initial page load still requires reaching the hosted web app; this
+              is manual review without external AI rather than an installable offline PWA).
             </li>
           </ul>
         </section>
@@ -63,7 +64,8 @@ export default function AboutPage() {
           </div>
           <ul className="mt-3 mb-0 list-disc space-y-1.5 pl-5 text-sm text-[var(--muted)]">
             <li>
-              Before any AI call runs, BriefReady shows an editable preview where emails, phone numbers, API keys, and
+              Before <strong>any</strong> AI call runs — both initial request analysis and follow-up clarification or
+              scope checks — BriefReady shows an editable privacy preview where emails, phone numbers, API keys, and
               phrases you select are masked locally.
             </li>
             <li>
@@ -118,9 +120,13 @@ export default function AboutPage() {
             clear author attribution and Undo/Redo history.
           </p>
           <p className="m-0">
-            <strong>Known limitations:</strong> AI verification is decision-support, not a mathematical guarantee or
-            legal contract review. Human review remains essential before sending quotes. Cross-source multi-reply
-            conflict detection and a full 100-case benchmark are scheduled for Round 3.
+            <strong>Known limitations:</strong> Internal automated verification (exact UTF-16 span matching +
+            deterministic checks + <code>gemini-decision-1</code>) is decision-support, not independent ground-truth
+            validation or legal contract review. Rate limiting currently uses per-instance serverless memory (6
+            requests/minute per client, 4 concurrent operations per instance) rather than a global distributed store,
+            keeping infrastructure at ₹0 while provider quotas act as the global ceiling. Cross-source multi-reply
+            conflict resolution, dependency-aware ranking, and a frozen 100-case held-out benchmark are scheduled for
+            Round 3.
           </p>
         </div>
       </details>

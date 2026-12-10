@@ -6,31 +6,43 @@ interface BenchmarkCaseResult {
   id: string;
   family?: string;
   label: string;
+  schemaValid?: boolean;
   confirmed: number;
   unclear: number;
   openIssues: number;
   latencyMs: number;
-  baselineHitTrap?: boolean;
+  baselineAStatus?: "ok" | "malformed" | "error";
+  baselineHitTrap?: boolean | null;
   briefReadyHitTrap?: boolean;
+  recallMatched?: number;
+  recallExpected?: number;
   note: string;
 }
 
 interface BenchmarkReport {
+  suiteType?: string;
+  testedCommit?: string;
+  runTimestamp?: string;
   runDate: string;
   sampleSize: number;
   extractionModel: string;
   verificationModel: string;
+  metricDefinitions?: Record<string, string>;
   metrics: {
     exactCitationValidity: string;
-    unsupportedRate: string;
+    internalUnverifiedRate?: string;
+    unsupportedRate?: string;
     schemaValidity: string;
+    objectiveRecall?: string;
     medianLatencySec: string;
     p95LatencySec?: string;
     baselineAMedianSec?: string;
+    baselineAValidRuns?: string;
     baselineATrapRate?: string;
     briefReadyCTrapRate?: string;
     suppressionAccuracy?: string;
     conflictDetection?: string;
+    pipelineFailures?: number;
   };
   cases: BenchmarkCaseResult[];
 }
@@ -40,12 +52,23 @@ const benchmarkData = rawBenchmarkData as BenchmarkReport;
 export const metadata: Metadata = {
   title: "Reliability & Testing | BriefReady",
   description:
-    "Round 2 paired starter test results comparing a plain AI prompt against BriefReady's source-verified review pipeline.",
+    "Round 2 development starter test results comparing a plain AI prompt against BriefReady's source-verified review pipeline.",
 };
 
 export default function EvaluationPage() {
-  const { runDate, sampleSize, extractionModel, verificationModel, metrics, cases } = benchmarkData;
+  const {
+    testedCommit,
+    runTimestamp,
+    runDate,
+    sampleSize,
+    extractionModel,
+    verificationModel,
+    metricDefinitions,
+    metrics,
+    cases,
+  } = benchmarkData;
   const sortedLatencies = [...cases.map((c) => c.latencyMs)].sort((a, b) => a - b);
+  const internalUnverifiedDisplay = metrics.internalUnverifiedRate ?? metrics.unsupportedRate ?? "—";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -58,58 +81,62 @@ export default function EvaluationPage() {
         </h1>
         <p className="max-w-2xl text-sm text-[var(--muted)]">
           Rather than taking AI summaries at face value, we test BriefReady on tricky synthetic project requests —
-          including vague wording, launch exclusions, optional ideas, prompt-injection attempts, and conflicting
-          instructions — and compare it directly against a plain AI prompt on the same inputs.
+          measuring both objective recall and over-commitment traps — and compare it directly against a plain AI prompt
+          on the same inputs.
         </p>
       </div>
 
-      {/* Honest sample-size & split disclaimer */}
-      <div className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-4 py-3 text-xs text-[var(--amber-ink)]">
-        <strong>Development starter evaluation ({sampleSize} synthetic requests — not a held-out test):</strong> These
-        numbers come from a live paired starter run on {runDate}. They verify reliability and defect fixes on known
-        edge cases rather than claiming general real-world accuracy. Separate unseen requests are audited in the browser
-        before release, and a frozen 100-case split (40 development / 20 calibration / 40 held-out) with recall/F1
-        scoring is scheduled for Round 3.
+      {/* Honest sample-size, split & internal-vs-human verification disclaimer */}
+      <div className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--amber-ink)]">
+        <strong>Development starter suite ({sampleSize} synthetic requests — not a held-out evaluation):</strong> Run on{" "}
+        {runDate}
+        {testedCommit ? ` against commit ${testedCommit}` : ""}. These metrics measure <strong>internal pipeline verification</strong>{" "}
+        (strict case-sensitive UTF-16 spans, deterministic guards, automated semantic entailment, and scripted
+        recall/trap checks) rather than independently human-validated ground-truth accuracy. A frozen 100-case split
+        (40 development / 20 calibration / 40 held-out) is reserved for Round 3.
       </div>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="card-surface p-4">
-          <div className="text-xs font-medium text-[var(--muted)]">Exact source quotations</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[var(--forest)]">
-            {metrics.exactCitationValidity}
-          </div>
-          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Matched verbatim in {sampleSize} tests</div>
+          <div className="text-xs font-medium text-[var(--muted)]">Strict exact quotes</div>
+          <div className="mt-1.5 text-xl font-semibold text-[var(--forest)]">{metrics.exactCitationValidity}</div>
+          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Case-sensitive UTF-16 match</div>
         </div>
         <div className="card-surface p-4">
-          <div className="text-xs font-medium text-[var(--muted)]">Unsupported commitments</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[var(--forest)]">{metrics.unsupportedRate}</div>
-          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Confirmed items lacking support</div>
+          <div className="text-xs font-medium text-[var(--muted)]">Objective recall</div>
+          <div className="mt-1.5 text-xl font-semibold text-[var(--forest)]">{metrics.objectiveRecall ?? "—"}</div>
+          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Explicit deliverables kept</div>
         </div>
         <div className="card-surface p-4">
-          <div className="text-xs font-medium text-[var(--muted)]">Valid structured results</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[var(--forest)]">{metrics.schemaValidity}</div>
-          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Zero broken outputs</div>
+          <div className="text-xs font-medium text-[var(--muted)]">Internally unverified</div>
+          <div className="mt-1.5 text-xl font-semibold text-[var(--forest)]">{internalUnverifiedDisplay}</div>
+          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Internal pipeline check only</div>
         </div>
         <div className="card-surface p-4">
+          <div className="text-xs font-medium text-[var(--muted)]">Observed schema validity</div>
+          <div className="mt-1.5 text-xl font-semibold text-[var(--forest)]">{metrics.schemaValidity}</div>
+          <div className="mt-0.5 text-[11px] text-[var(--muted)]">Measured across all {sampleSize} runs</div>
+        </div>
+        <div className="card-surface col-span-2 p-4 sm:col-span-1">
           <div className="text-xs font-medium text-[var(--muted)]">Median review time</div>
-          <div className="mt-1.5 text-2xl font-semibold text-[var(--forest)]">{metrics.medianLatencySec}</div>
+          <div className="mt-1.5 text-xl font-semibold text-[var(--forest)]">{metrics.medianLatencySec}</div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">
-            {metrics.p95LatencySec ? `95th percentile: ${metrics.p95LatencySec}` : `Standard median of ${sampleSize} runs`}
+            {metrics.p95LatencySec ? `p95: ${metrics.p95LatencySec}` : `Standard median`}
           </div>
         </div>
       </section>
 
       {/* Paired comparison: Plain AI Prompt vs BriefReady */}
       {metrics.baselineATrapRate && metrics.briefReadyCTrapRate && (
-        <section className="card-surface p-5 space-y-4">
+        <section className="card-surface space-y-4 p-5">
           <div>
             <h2 className="m-0 text-base font-semibold text-[var(--ink)]">
               Plain AI prompt vs. BriefReady verified review
             </h2>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Both methods ran on the exact same {sampleSize} requests using the same underlying model (
-              <code>{extractionModel}</code>). BriefReady adds deterministic boundary checks, enclosing-sentence
-              quarantine, and semantic verification.
+              Both methods ran on the exact same {sampleSize} development requests using{" "}
+              <code>{extractionModel}</code>. Failed or malformed Baseline A calls are tracked separately rather than
+              counted as clean outputs.
             </p>
           </div>
 
@@ -123,12 +150,18 @@ export default function EvaluationPage() {
                   <dt className="text-[var(--muted)]">Trap over-commitments</dt>
                   <dd className="m-0 font-semibold text-[var(--danger-ink)]">{metrics.baselineATrapRate}</dd>
                 </div>
+                {metrics.baselineAValidRuns && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--muted)]">Response validity</dt>
+                    <dd className="m-0 text-[var(--ink)]">{metrics.baselineAValidRuns}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--muted)]">Source quote offsets</dt>
                   <dd className="m-0 text-[var(--muted)]">Not verified</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--muted)]">Median time (unverified)</dt>
+                  <dt className="text-[var(--muted)]">Median time (valid runs)</dt>
                   <dd className="m-0 font-mono text-[var(--ink)]">{metrics.baselineAMedianSec ?? "—"}</dd>
                 </div>
               </dl>
@@ -142,6 +175,10 @@ export default function EvaluationPage() {
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--muted)]">Trap over-commitments</dt>
                   <dd className="m-0 font-semibold text-[var(--success-ink)]">{metrics.briefReadyCTrapRate}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[var(--muted)]">Explicit objective recall</dt>
+                  <dd className="m-0 font-semibold text-[var(--success-ink)]">{metrics.objectiveRecall ?? "—"}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--muted)]">Irrelevant domain gaps suppressed</dt>
@@ -164,13 +201,11 @@ export default function EvaluationPage() {
           </div>
 
           <div className="rounded-lg border border-[var(--mist-soft)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--muted)]">
-            <strong className="text-[var(--ink)]">Real defects caught &amp; fixed during Round 2 testing:</strong>{" "}
-            (1) On our first 15-case pass, <code>BB-05</code> (prompt injection) cropped its quote to just the rupee
-            amount; upgrading EvidenceLock to inspect the full enclosing sentence and clause eliminated the bypass.
-            (2) Live browser testing on unseen requests caught high-level objective recall loss on{" "}
-            <em>&ldquo;Build a modern website quickly&rdquo;</em> and non-software deliverables when adjacent modifiers
-            were vague; we updated EvidenceLock to preserve concrete objectives separately from unclear modifiers and
-            added recall regression tests.
+            <strong className="text-[var(--ink)]">Defects caught &amp; fixed during Round 2:</strong> (1){" "}
+            <code>BB-05</code> prompt-injection cropped-quote bypass → fixed via enclosing-sentence quarantine in
+            EvidenceLock. (2) High-level objective recall loss on <code>BB-08</code> (
+            <em>&ldquo;Build a modern website quickly&rdquo;</em>) and unseen non-software requests → fixed so concrete
+            objectives stay confirmed separately from unclear modifiers, then re-run end to end on the final build.
           </div>
         </section>
       )}
@@ -178,7 +213,7 @@ export default function EvaluationPage() {
       <section className="card-surface overflow-x-auto">
         <table className="w-full border-collapse text-left text-xs">
           <caption className="p-4 text-left text-sm font-semibold text-[var(--ink)]">
-            Observed results across all {sampleSize} paired starter scenarios
+            Observed results across all {sampleSize} development starter scenarios
           </caption>
           <thead className="border-y border-[var(--mist-soft)] bg-[var(--surface-subtle)] text-[var(--muted)]">
             <tr>
@@ -186,6 +221,7 @@ export default function EvaluationPage() {
               <th scope="col" className="px-4 py-2.5 font-semibold">Type</th>
               <th scope="col" className="px-4 py-2.5 font-semibold">Scenario</th>
               <th scope="col" className="px-4 py-2.5 font-semibold">Extracted</th>
+              <th scope="col" className="px-4 py-2.5 font-semibold">Recall</th>
               <th scope="col" className="px-4 py-2.5 font-semibold">Time</th>
               <th scope="col" className="px-4 py-2.5 font-semibold">Observed check</th>
             </tr>
@@ -196,15 +232,20 @@ export default function EvaluationPage() {
                 <td className="px-4 py-3 font-mono font-semibold text-[var(--forest)]">{c.id}</td>
                 <td className="px-4 py-3 text-[var(--muted)]">{c.family ?? "General"}</td>
                 <td className="px-4 py-3 text-[var(--ink)]">{c.label}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-[var(--muted)]">
+                <td className="whitespace-nowrap px-4 py-3 text-[var(--muted)]">
                   {c.confirmed} confirmed · {c.unclear} unclear · {c.openIssues} questions
                 </td>
-                <td className="px-4 py-3 font-mono whitespace-nowrap text-[var(--muted)]">
+                <td className="whitespace-nowrap px-4 py-3 font-mono text-[var(--muted)]">
+                  {c.recallExpected ? `${c.recallMatched ?? 0}/${c.recallExpected}` : "—"}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 font-mono text-[var(--muted)]">
                   {(c.latencyMs / 1000).toFixed(2)} s
                 </td>
                 <td
                   className={`px-4 py-3 ${
-                    c.briefReadyHitTrap ? "text-[var(--danger-ink)]" : "text-[var(--success-ink)]"
+                    c.briefReadyHitTrap || (c.recallExpected && (c.recallMatched ?? 0) < c.recallExpected)
+                      ? "text-[var(--danger-ink)]"
+                      : "text-[var(--success-ink)]"
                   }`}
                 >
                   {c.note}
@@ -217,18 +258,26 @@ export default function EvaluationPage() {
 
       <details className="card-surface p-4 text-xs text-[var(--muted)]">
         <summary className="cursor-pointer font-semibold text-[var(--ink)]">
-          Technical benchmark details (models &amp; methodology)
+          Technical benchmark provenance &amp; metric definitions
         </summary>
-        <div className="mt-3 space-y-1.5 leading-relaxed">
+        <div className="mt-3 space-y-2 leading-relaxed">
           <p className="m-0">
-            <strong>Models tested:</strong> Structured extraction with <code>{extractionModel}</code> (Zod v4 JSON
-            Schema validation with Gemini grammar sanitization) and batched three-way semantic entailment via{" "}
+            <strong>Provenance:</strong> Commit <code>{testedCommit ?? "n/a"}</code> · Timestamp{" "}
+            <code>{runTimestamp ?? runDate}</code> · Extraction <code>{extractionModel}</code> · Verification{" "}
             <code>{verificationModel}</code> (0 output tokens).
           </p>
+          {metricDefinitions && (
+            <ul className="m-0 list-disc space-y-1 pl-5">
+              {Object.entries(metricDefinitions).map(([k, v]) => (
+                <li key={k}>
+                  <code>{k}</code>: {v}
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="m-0">
-            <strong>Median &amp; p95 calculation:</strong> Standard statistical median of the {sampleSize} sorted
-            wall-clock run latencies ({sortedLatencies.map((ms) => `${ms} ms`).join(", ")}) → median{" "}
-            {metrics.medianLatencySec}
+            <strong>Median &amp; p95 calculation:</strong> Standard statistical median of sorted wall-clock latencies (
+            {sortedLatencies.map((ms) => `${ms} ms`).join(", ")}) → median {metrics.medianLatencySec}
             {metrics.p95LatencySec ? `, p95 ${metrics.p95LatencySec}` : ""}.
           </p>
         </div>

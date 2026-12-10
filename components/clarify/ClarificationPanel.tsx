@@ -12,11 +12,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { PrivacyShieldDialog } from "@/components/input/PrivacyShieldDialog";
 import { CopyButton } from "@/components/ui/CopyButton";
 import type { ClarifyProposalResult } from "@/lib/ai/pipeline";
 import { buildClientQuestionsMessage } from "@/lib/analysis/composer";
-import { autoRedact } from "@/lib/privacy/redactor";
-import type { ProjectRevision, ScopeIssue, SourceRecord } from "@/lib/schemas/briefready";
+import type { ProjectRevision, RedactionSegment, ScopeIssue, SourceRecord } from "@/lib/schemas/briefready";
 import { createId } from "@/lib/utils";
 
 interface ClarificationPanelProps {
@@ -55,6 +55,12 @@ export function ClarificationPanel({
 
   const [followUpText, setFollowUpText] = useState("");
   const [scopeLoading, setScopeLoading] = useState(false);
+  const [pendingPrivacyRequest, setPendingPrivacyRequest] = useState<{
+    mode: "answer" | "scope_check";
+    text: string;
+    issueId?: string;
+    authorType: "client_clarification" | "user_decision";
+  } | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,7 +101,7 @@ export function ClarificationPanel({
     });
   };
 
-  const runServerClarify = async (params: {
+  const requestServerClarify = (params: {
     mode: "answer" | "scope_check";
     text: string;
     issueId?: string;
@@ -103,13 +109,28 @@ export function ClarificationPanel({
   }) => {
     const trimmed = params.text.trim();
     if (!trimmed) return;
+    setErrorMsg(null);
+    setPendingPrivacyRequest({ ...params, text: trimmed });
+  };
 
+  const runServerClarify = async (
+    params: {
+      mode: "answer" | "scope_check";
+      issueId?: string;
+      authorType: "client_clarification" | "user_decision";
+    },
+    approved: {
+      originalText: string;
+      redactedText: string;
+      segments: RedactionSegment[];
+    }
+  ) => {
+    setPendingPrivacyRequest(null);
     if (params.mode === "scope_check") setScopeLoading(true);
     else setLoading(true);
     setErrorMsg(null);
     setPendingPreview(null);
 
-    const redaction = autoRedact(trimmed);
     const sourceId = createId("src");
     const operationId = createId("op");
 
@@ -125,7 +146,7 @@ export function ClarificationPanel({
           author: params.authorType,
           targetIssueId: params.issueId,
           sourceId,
-          redactedClarificationText: redaction.redactedText,
+          redactedClarificationText: approved.redactedText,
           category: revision.categoryOverride ?? revision.category,
           existingClaims: revision.claims.map((c) => ({
             id: c.id,
@@ -172,14 +193,14 @@ export function ClarificationPanel({
             : params.authorType === "client_clarification"
               ? `Client reply · ${targetTitle ?? "Clarification"}`
               : `Your note · ${targetTitle ?? "Decision"}`,
-        originalText: trimmed,
-        redactedText: redaction.redactedText,
-        redactionSegments: redaction.segments,
+        originalText: approved.originalText,
+        redactedText: approved.redactedText,
+        redactionSegments: approved.segments,
         createdAt: new Date().toISOString(),
         linkedIssueId: params.issueId,
       };
 
-      setPendingPreview({ proposal: data.proposal as ClarifyProposalResult, newSource });
+      setPendingPreview({ proposal: data.proposal, newSource });
     } catch {
       setErrorMsg("Network error. Click 'Save directly' below so your answer isn't lost.");
     } finally {
@@ -349,7 +370,7 @@ export function ClarificationPanel({
                     type="button"
                     disabled={loading || !answerText.trim()}
                     onClick={() =>
-                      runServerClarify({
+                      requestServerClarify({
                         mode: "answer",
                         text: answerText,
                         issueId: issue.id,
@@ -385,6 +406,31 @@ export function ClarificationPanel({
 
   return (
     <div className="space-y-6">
+      <PrivacyShieldDialog
+        open={pendingPrivacyRequest !== null}
+        originalText={pendingPrivacyRequest?.text ?? ""}
+        title="Review clarification text before AI check"
+        manualLabel="Save directly without AI"
+        showManualButton={Boolean(pendingPrivacyRequest?.issueId)}
+        onCancel={() => setPendingPrivacyRequest(null)}
+        onApprove={(approved) => {
+          if (!pendingPrivacyRequest) return;
+          void runServerClarify(pendingPrivacyRequest, approved);
+        }}
+        onManualReview={() => {
+          if (pendingPrivacyRequest?.issueId) {
+            onApplyManual({
+              issueId: pendingPrivacyRequest.issueId,
+              answerText: pendingPrivacyRequest.text,
+              author: pendingPrivacyRequest.authorType,
+            });
+            setAnsweringIssueId(null);
+            setAnswerText("");
+          }
+          setPendingPrivacyRequest(null);
+        }}
+      />
+
       {pendingPreview && (
         <div
           ref={previewRef}
@@ -545,7 +591,7 @@ export function ClarificationPanel({
             type="button"
             disabled={scopeLoading || !followUpText.trim()}
             onClick={() =>
-              runServerClarify({
+              requestServerClarify({
                 mode: "scope_check",
                 text: followUpText,
                 authorType: "client_clarification",
