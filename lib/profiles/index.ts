@@ -24,10 +24,10 @@ export interface DomainProfile {
 
 const COMMON_DEADLINE_GAP: ProfileGapRule = {
   category: "timeline",
-  title: "Exact target launch date",
+  title: "Target delivery date",
   rationale: "Without a concrete deadline or milestone date, schedule commitments cannot be estimated safely.",
   question: "What exact calendar date or timeframe do you need this delivered by?",
-  suggestedOptions: ["Within 2 weeks", "Within 1 month", "Flexible — open to recommendation", "Specific date (I'll enter it)"],
+  suggestedOptions: ["Within 2 weeks", "Within 1 month", "Flexible — open to recommendation"],
   blocksEstimate: true,
   impactsScope: false,
   impactsScheduleOrBudget: true,
@@ -42,7 +42,7 @@ const COMMON_BUDGET_GAP: ProfileGapRule = {
   title: "Budget range or ceiling",
   rationale: "An unspecified budget creates mismatch between scope depth and expected investment.",
   question: "What budget range have you allocated for this project?",
-  suggestedOptions: ["Under ₹25,000", "₹25,000 – ₹50,000", "₹50,000 – ₹1,00,000", "Not decided yet"],
+  suggestedOptions: ["Fixed budget (I'll enter it)", "Flexible range (I'll enter it)", "Not decided yet"],
   blocksEstimate: true,
   impactsScope: false,
   impactsScheduleOrBudget: true,
@@ -82,7 +82,10 @@ export const DOMAIN_PROFILES: Record<ProjectCategory, DomainProfile> = {
         impactsScope: true,
         impactsScheduleOrBudget: true,
         impactsAcceptance: false,
-        satisfiedBy: [/\b(?:home\s*,?\s*(?:about|menu|services|contact)|pages?\s*(?:are|:)\s*[a-z]+,\s*[a-z]+)\b/i],
+        satisfiedBy: [
+          /\bhome\s*,\s*[a-z][a-z\s/&'-]+,\s*[a-z]/i,
+          /\b(?:home\s*,?\s*(?:about|menu|services|contact|portfolio|gallery|pricing)|pages?\s*(?:are|:|-|—)\s*[a-z]+,\s*[a-z]+)\b/i,
+        ],
       },
       {
         category: "content_ownership",
@@ -261,14 +264,14 @@ export const DOMAIN_PROFILES: Record<ProjectCategory, DomainProfile> = {
   },
   other: {
     id: "other",
-    label: "Digital Project",
+    label: "Creative / General Project",
     gaps: [
       {
         category: "deliverables",
         title: "Concrete final deliverables",
         rationale: "Defining what files or outcomes are handed over ensures both sides share expectations.",
-        question: "What exact deliverables or files should be handed over when this project is finished?",
-        suggestedOptions: ["Digital files / assets", "Working live link", "Documented prototype / report"],
+        question: "What exact final deliverables or formats should be handed over when this project is finished?",
+        suggestedOptions: ["Final edited files / assets", "Working live link", "Documented report / package"],
         blocksEstimate: true,
         impactsScope: true,
         impactsScheduleOrBudget: true,
@@ -287,6 +290,12 @@ export const DOMAIN_PROFILES: Record<ProjectCategory, DomainProfile> = {
  */
 export function inferCategoryHeuristically(text: string): ProjectCategory {
   const lower = text.toLowerCase();
+  const isNonSoftwareCreative =
+    /\b(?:video\s+edit(?:ing)?|highlight\s+reels?|wedding\s+photo|photography|videography|copywriting|podcast|voiceover|event\s+planning|catering|interior\s+renovation)\b/.test(
+      lower
+    ) && !/\b(?:website|web\s+app|online\s+store|mobile\s+app)\b/.test(lower);
+  if (isNonSoftwareCreative) return "other";
+
   const isDesignOnly =
     /\b(?:logo|brand\s+identity|brand\s+kit|business\s+card|poster|flyer|brochure|figma\s+designs?\s+only|ui\/ux\s+design\s+only)\b/.test(
       lower

@@ -110,7 +110,7 @@ export function BriefEditorPanel({
         /* Notion-inspired clean white document editor */
         <div className="card-surface space-y-5 p-6">
           <div>
-            <label htmlFor="brief-title-input" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="brief-title-input" className="no-print mb-1 block text-xs font-medium text-[var(--muted)]">
               Editable Project Title
             </label>
             <input
@@ -118,21 +118,28 @@ export function BriefEditorPanel({
               type="text"
               value={revision.projectTitle}
               onChange={(e) => onUpdateTitle(e.target.value)}
-              className="heading-tight w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold text-[var(--ink)] hover:border-[var(--mist-soft)] focus:border-[var(--mist)] focus:bg-[var(--canvas)]"
+              className="no-print heading-tight w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold text-[var(--ink)] hover:border-[var(--mist-soft)] focus:border-[var(--mist)] focus:bg-[var(--canvas)]"
             />
+            <h1 className="hidden text-2xl font-semibold text-[var(--ink)] print:block">
+              {revision.projectTitle}
+            </h1>
           </div>
 
           <div>
-            <label htmlFor="brief-overview-input" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="brief-overview-input" className="no-print mb-1 block text-xs font-medium text-[var(--muted)]">
               Project overview
             </label>
+            <h3 className="hidden text-sm font-semibold text-[var(--ink)] print:mb-1 print:block">Overview</h3>
             <textarea
               id="brief-overview-input"
               rows={2}
               value={revision.projectSummary}
               onChange={(e) => onUpdateSummary(e.target.value)}
-              className="w-full rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] p-3 text-sm text-[var(--ink)]"
+              className="no-print w-full rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] p-3 text-sm text-[var(--ink)]"
             />
+            <p className="hidden whitespace-pre-wrap text-sm text-[var(--ink)] print:block">
+              {revision.projectSummary || "To be confirmed"}
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 border-t border-[var(--mist-soft)] pt-4 sm:grid-cols-2">
@@ -292,7 +299,7 @@ export function BriefEditorPanel({
           </div>
 
           <div className="border-t border-[var(--mist-soft)] pt-4">
-            <label htmlFor="brief-notes-input" className="mb-1 block text-xs font-medium text-[var(--muted)]">
+            <label htmlFor="brief-notes-input" className="no-print mb-1 block text-xs font-medium text-[var(--muted)]">
               Additional notes (included when copying or exporting)
             </label>
             <textarea
@@ -301,8 +308,14 @@ export function BriefEditorPanel({
               value={revision.freeformNotes}
               onChange={(e) => onUpdateNotes(e.target.value)}
               placeholder="Add payment schedule, revision limits, or handover notes..."
-              className="w-full rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] p-3 text-sm text-[var(--ink)]"
+              className="no-print w-full rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] p-3 text-sm text-[var(--ink)]"
             />
+            {revision.freeformNotes.trim() && (
+              <div className="hidden print:block">
+                <h3 className="m-0 mb-1 text-sm font-semibold text-[var(--ink)]">Additional notes</h3>
+                <p className="m-0 whitespace-pre-wrap text-xs text-[var(--ink)]">{revision.freeformNotes}</p>
+              </div>
+            )}
           </div>
         </div>
       )}

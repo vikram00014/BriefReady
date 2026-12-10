@@ -102,7 +102,7 @@ export function computeReadiness(revision: ProjectRevision): ReadinessSummary {
   }
   for (const alert of revision.scopeAlerts) {
     if (alert.severity === "major_expansion" || alert.severity === "conflict") {
-      criticalBlockers.push(`Scope Guardian: ${alert.summary}`);
+      criticalBlockers.push(`Scope change: ${alert.summary}`);
     }
   }
 

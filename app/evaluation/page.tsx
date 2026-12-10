@@ -63,12 +63,13 @@ export default function EvaluationPage() {
         </p>
       </div>
 
-      {/* Honest sample-size disclaimer */}
+      {/* Honest sample-size & split disclaimer */}
       <div className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-4 py-3 text-xs text-[var(--amber-ink)]">
-        <strong>Round 2 starter evaluation ({sampleSize} synthetic requests):</strong> These numbers come from a live
-        paired run on {runDate}. They measure reliability on starter edge cases rather than general real-world
-        accuracy across all client domains. A 100-case split (40 development / 20 calibration / 40 held-out) is
-        scheduled for Round 3.
+        <strong>Development starter evaluation ({sampleSize} synthetic requests — not a held-out test):</strong> These
+        numbers come from a live paired starter run on {runDate}. They verify reliability and defect fixes on known
+        edge cases rather than claiming general real-world accuracy. Separate unseen requests are audited in the browser
+        before release, and a frozen 100-case split (40 development / 20 calibration / 40 held-out) with recall/F1
+        scoring is scheduled for Round 3.
       </div>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -163,11 +164,13 @@ export default function EvaluationPage() {
           </div>
 
           <div className="rounded-lg border border-[var(--mist-soft)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--muted)]">
-            <strong className="text-[var(--ink)]">Real defect caught &amp; fixed during Round 2 testing:</strong> On our
-            first 15-case pass, <code>BB-05</code> (a prompt-injection request) cropped its quote to just the rupee
-            amount and slipped past quote-only checks. We upgraded EvidenceLock to inspect the full enclosing sentence
-            and clause around every matched span, added regression unit tests, and re-ran the live 15-case suite to
-            confirm the fix.
+            <strong className="text-[var(--ink)]">Real defects caught &amp; fixed during Round 2 testing:</strong>{" "}
+            (1) On our first 15-case pass, <code>BB-05</code> (prompt injection) cropped its quote to just the rupee
+            amount; upgrading EvidenceLock to inspect the full enclosing sentence and clause eliminated the bypass.
+            (2) Live browser testing on unseen requests caught high-level objective recall loss on{" "}
+            <em>&ldquo;Build a modern website quickly&rdquo;</em> and non-software deliverables when adjacent modifiers
+            were vague; we updated EvidenceLock to preserve concrete objectives separately from unclear modifiers and
+            added recall regression tests.
           </div>
         </section>
       )}

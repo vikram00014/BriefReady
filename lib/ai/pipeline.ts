@@ -104,6 +104,7 @@ export async function runAnalyzePipeline(
 
     const det = runDeterministicClaimChecks({
       statement: cand.statement,
+      claimType: cand.type,
       suggestedStatus: cand.suggestedStatus,
       modality: cand.modality,
       quote: evidence[evidenceId]!.quote,
@@ -345,6 +346,7 @@ export async function runClarifyPipeline(
 
     const det = runDeterministicClaimChecks({
       statement: cand.statement,
+      claimType: cand.type,
       suggestedStatus: cand.suggestedStatus,
       modality: cand.modality,
       quote: addedEvidence[evidenceId]!.quote,

@@ -11,7 +11,7 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CopyButton } from "@/components/ui/CopyButton";
 import type { ClarifyProposalResult } from "@/lib/ai/pipeline";
 import { buildClientQuestionsMessage } from "@/lib/analysis/composer";
@@ -55,10 +55,36 @@ export function ClarificationPanel({
 
   const [followUpText, setFollowUpText] = useState("");
   const [scopeLoading, setScopeLoading] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (pendingPreview && previewRef.current) {
+      previewRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [pendingPreview]);
 
   const openIssues = revision.issues.filter((i) => i.state === "open");
   const resolvedIssues = revision.issues.filter((i) => i.state === "resolved");
-  const visibleOpen = showAllQuestions ? openIssues : openIssues.slice(0, 5);
+  const visibleOpen = showAllQuestions ? openIssues : openIssues.slice(0, 3);
+
+  const primaryPriorityBadge = (issue: ScopeIssue): { label: string; isConflict: boolean } | null => {
+    if (issue.kind === "contradiction" || issue.scoreReasons.includes("Conflicting scope")) {
+      return { label: "Conflict", isConflict: true };
+    }
+    if (issue.scoreReasons.includes("Blocks estimate")) {
+      return { label: "Blocks quote", isConflict: false };
+    }
+    if (issue.scoreReasons.includes("Impacts scope")) {
+      return { label: "Scope", isConflict: false };
+    }
+    if (issue.scoreReasons.includes("Impacts timeline/budget")) {
+      return { label: "Timeline & budget", isConflict: false };
+    }
+    if (issue.scoreReasons.includes("Acceptance criteria")) {
+      return { label: "Sign-off", isConflict: false };
+    }
+    return null;
+  };
 
   const toggleSelectQuestion = (id: string) => {
     setSelectedQuestionIds((prev) => {
@@ -119,8 +145,18 @@ export function ClarificationPanel({
         }),
       });
 
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) {
+      const rawBody = await resp.text();
+      let data: { ok?: boolean; message?: string; proposal?: ClarifyProposalResult } = {};
+      try {
+        data = JSON.parse(rawBody) as typeof data;
+      } catch {
+        setErrorMsg(
+          "The review service returned an unexpected response. Your text is preserved — retry or click 'Save directly'."
+        );
+        return;
+      }
+
+      if (!resp.ok || !data.ok || !data.proposal) {
         setErrorMsg(data.message ?? "Could not check with AI. You can still save this answer directly.");
         return;
       }
@@ -180,21 +216,24 @@ export function ClarificationPanel({
             className="mt-1 h-4 w-4 cursor-pointer accent-[var(--forest)]"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-[var(--emerald)]">Q{idx + 1}</span>
               <span className="text-sm font-semibold text-[var(--ink)]">{issue.title}</span>
-              {issue.scoreReasons.slice(0, 2).map((reason) => (
-                <span
-                  key={reason}
-                  className={
-                    reason === "Conflicting scope"
-                      ? "rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--danger-ink)]"
-                      : "rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
-                  }
-                >
-                  {reason}
-                </span>
-              ))}
+              {(() => {
+                const badge = primaryPriorityBadge(issue);
+                if (!badge) return null;
+                return (
+                  <span
+                    className={
+                      badge.isConflict
+                        ? "rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--danger-ink)]"
+                        : "rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
+                    }
+                  >
+                    {badge.label}
+                  </span>
+                );
+              })()}
             </div>
 
             <p className="mt-1.5 text-[15px] font-medium text-[var(--ink)]">{issue.question}</p>
@@ -347,7 +386,11 @@ export function ClarificationPanel({
   return (
     <div className="space-y-6">
       {pendingPreview && (
-        <div className="rounded-2xl border-2 border-[var(--emerald)] bg-[var(--surface)] p-5 shadow-md">
+        <div
+          ref={previewRef}
+          tabIndex={-1}
+          className="rounded-2xl border-2 border-[var(--emerald)] bg-[var(--surface)] p-5 shadow-md"
+        >
           <h3 className="heading-tight m-0 text-base font-semibold text-[var(--ink)]">
             Preview changes before applying
           </h3>
@@ -444,13 +487,15 @@ export function ClarificationPanel({
           </ol>
         )}
 
-        {openIssues.length > 5 && (
+        {openIssues.length > 3 && (
           <button
             type="button"
             onClick={() => setShowAllQuestions((v) => !v)}
             className="pressable inline-flex min-h-8 cursor-pointer items-center text-xs font-semibold text-[var(--emerald)] hover:underline"
           >
-            {showAllQuestions ? "Show top 5 questions" : `Show all ${openIssues.length} questions`}
+            {showAllQuestions
+              ? "Show top 3 questions"
+              : `Show ${openIssues.length - 3} more question${openIssues.length - 3 === 1 ? "" : "s"}`}
           </button>
         )}
       </section>
@@ -509,7 +554,7 @@ export function ClarificationPanel({
             className="pressable inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--forest)] px-3.5 text-xs font-semibold text-white hover:bg-[#195342] disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            {scopeLoading ? "Comparing with agreed scope..." : "Check for scope changes"}
+            {scopeLoading ? "Comparing with agreed scope..." : "Preview scope changes"}
           </button>
         </div>
 

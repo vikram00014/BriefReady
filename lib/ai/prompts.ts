@@ -17,10 +17,11 @@ export function buildExtractionSystemPrompt(): string {
     "   - excluded: explicitly ruled out like 'no online orders at launch', 'without login'",
     "5. Preserve quantity bounds accurately in comparator: exact ('exactly 4'), min ('at least 4'), max ('up to / no more than 4'), approx ('around 4'), tentative ('maybe 4').",
     "6. Keep relative dates verbatim (e.g., 'next Friday', 'ASAP', 'soon') — NEVER guess calendar dates.",
-    "7. Flag vague/subjective terms ('modern', 'simple', 'ASAP', 'soon', 'affordable', 'fast delivery') as suggestedStatus='unclear' with a concise ambiguityReason, UNLESS it is clearly a proper noun feature title (e.g., 'Fast Checkout').",
-    "8. Identify genuine contradictions between two claims in contradictions[] (cite both localKeys).",
-    "9. Identify ONLY genuinely relevant missing decisions for this specific project type in missingDecisions[] — do NOT suggest shipping for a digital-only product or hosting/catalogue for a logo commission.",
-    "10. Phrase questions in plain, non-technical client-friendly language and include 2–4 concise suggestedOptions when helpful.",
+    "7. Preserve explicit high-level objectives/deliverables SEPARATELY from ambiguous modifiers: for example, for 'Build a modern website quickly', emit (a) type='objective'/'deliverable', statement='Build a website', exactQuote='website', suggestedStatus='confirmed', modality='mandatory', SEPARATE from (b) 'Visual style described as modern' (exactQuote='modern', suggestedStatus='unclear') and (c) 'Delivery speed described as quickly' (exactQuote='quickly', suggestedStatus='unclear'). Never drop an explicit deliverable just because its style or timeline is vague.",
+    "8. Flag vague/subjective terms ('modern', 'simple', 'ASAP', 'soon', 'quickly', 'jaldi', 'affordable', 'fast delivery') as suggestedStatus='unclear' with a concise ambiguityReason, UNLESS it is clearly a proper noun feature title (e.g., 'Fast Checkout').",
+    "9. Identify genuine contradictions between two claims in contradictions[] (cite both localKeys in claimKeyA/claimKeyB). NEVER write internal IDs like 'Claim C1', 'C2', 'C3', or 'REQ-001' inside explanation, rationale, title, or suggestedQuestion — write clear, natural human language instead.",
+    "10. Identify ONLY genuinely relevant missing decisions for this specific project type in missingDecisions[] — do NOT suggest shipping for a digital-only product or hosting/catalogue for a logo or video project. For non-software creative/media/service projects (photography, video editing, writing, events), set category='other'.",
+    "11. Phrase titles, rationales, and questions in concise, natural client-friendly language without assuming requirements the client never mentioned; include 2–4 concise suggestedOptions only when neutral and helpful.",
   ].join("\n");
 }
 

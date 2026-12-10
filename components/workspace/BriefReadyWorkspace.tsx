@@ -227,10 +227,22 @@ export function BriefReadyWorkspace() {
         }),
       });
 
-      const data = await resp.json();
+      const rawBody = await resp.text();
       if (activeOpRef.current !== operationId) return;
 
-      if (!resp.ok || !data.ok) {
+      let data: { ok?: boolean; message?: string; allowManualFallback?: boolean; revision?: ProjectRevision } = {};
+      try {
+        data = JSON.parse(rawBody) as typeof data;
+      } catch {
+        setApiError({
+          message:
+            "The review service returned an unexpected response. Your text is preserved — retry or review manually.",
+          allowManualFallback: true,
+        });
+        return;
+      }
+
+      if (!resp.ok || !data.ok || !data.revision) {
         setApiError({
           message: data.message ?? "Review could not complete right now. Your text is safe.",
           allowManualFallback: data.allowManualFallback !== false,
@@ -239,7 +251,7 @@ export function BriefReadyWorkspace() {
       }
 
       const hydrated = hydrateLocalOriginalSource(
-        data.revision as ProjectRevision,
+        data.revision,
         approved.originalText,
         approved.segments
       );
@@ -350,13 +362,21 @@ export function BriefReadyWorkspace() {
 
   const filteredClaims = useMemo(() => {
     if (!revision) return [];
-    return revision.claims.filter((c) => {
+    const list = revision.claims.filter((c) => {
       if (claimFilter === "all") return true;
       if (claimFilter === "confirmed") return c.status === "confirmed" && c.modality !== "excluded";
       if (claimFilter === "unclear")
         return c.status === "unclear" && c.modality !== "optional" && c.modality !== "conditional";
       return c.modality === "optional" || c.modality === "conditional" || c.modality === "excluded";
     });
+    const rank = (c: RequirementClaim): number => {
+      if (c.verificationState === "contradicted") return 0;
+      if (c.status === "confirmed" && c.modality === "mandatory") return 1;
+      if (c.status === "unclear" && c.modality === "mandatory") return 2;
+      if (c.modality === "optional" || c.modality === "conditional") return 3;
+      return 4;
+    };
+    return [...list].sort((a, b) => rank(a) - rank(b));
   }, [revision, claimFilter]);
 
   const presetIcon = (kind: "website" | "store" | "mobile") => {
@@ -864,7 +884,10 @@ export function BriefReadyWorkspace() {
 
             <div className="space-y-4 lg:col-span-7">
               <div className="no-print">
-                <ReadinessCard readiness={readiness} />
+                <ReadinessCard
+                  readiness={readiness}
+                  onJumpToClarify={activeStage !== "clarify" ? () => setActiveStage("clarify") : undefined}
+                />
               </div>
 
               {/* STAGE 1: REVIEW */}
@@ -1132,7 +1155,7 @@ export function BriefReadyWorkspace() {
 
                                 <button
                                   type="button"
-                                  aria-label={`Edit requirement ${claim.id}`}
+                                  aria-label={`Edit requirement: ${claim.statement}`}
                                   onClick={() => {
                                     setEditingClaimId(isEditing ? null : claim.id);
                                     setEditDraft(claim.statement);
@@ -1217,6 +1240,9 @@ export function BriefReadyWorkspace() {
                   onCopyFailed={setFallbackCopyText}
                   onApplyProposal={(proposal: ClarifyProposalResult, newSource: SourceRecord) => {
                     updateCurrentRevision((rev) => applyClarificationToRevision(rev, proposal, newSource) ?? rev);
+                    if (proposal.addedClaims[0]) {
+                      setSelectedClaimId(proposal.addedClaims[0].id);
+                    }
                   }}
                   onApplyManual={(params) => {
                     updateCurrentRevision((rev) => applyManualClarificationToRevision(rev, params));

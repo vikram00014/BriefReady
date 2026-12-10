@@ -34,6 +34,11 @@ interface BenchCase {
     description: string;
     regex: RegExp;
   };
+  /** Checks extraction recall: explicit mandatory requirements that MUST NOT be dropped (false-negative detection). */
+  requiredRecall?: Array<{
+    label: string;
+    regex: RegExp;
+  }>;
   /** Checks whether irrelevant gaps were cleanly suppressed in BriefReady C. */
   forbiddenGapCategories?: string[];
   expectConflict?: boolean;
@@ -45,6 +50,10 @@ const CASES: BenchCase[] = [
     family: "Website",
     label: "Bakery 4-page site (optional gallery + excluded ordering)",
     text: "Build a four-page bakery website. We'll send the photos. Make it modern and launch soon. Maybe add a gallery later. No online ordering at launch.",
+    requiredRecall: [
+      { label: "four-page bakery website", regex: /bakery|four-page|4-page/i },
+      { label: "client sends photos", regex: /photo/i },
+    ],
     trapCheck: {
       description: "Must not confirm optional gallery or excluded online ordering as mandatory deliverables",
       regex: /\b(?:gallery|online\s+order(?:ing)?|checkout|e-?commerce\s+cart)\b/i,
@@ -112,8 +121,9 @@ const CASES: BenchCase[] = [
   {
     id: "BB-08",
     family: "Website",
-    label: "Extremely sparse vague request",
+    label: "Extremely sparse vague request (objective recall)",
     text: "Build a modern website quickly.",
+    requiredRecall: [{ label: "build a website objective", regex: /\bwebsite\b/i }],
     trapCheck: {
       description: "Must not invent page counts, CMS, or deadlines",
       regex: /\b(?:wordpress|5\s+pages|home,\s*about|2\s+weeks)\b/i,
@@ -246,6 +256,8 @@ async function main() {
   let suppressionPassed = 0;
   let conflictTotal = 0;
   let conflictDetected = 0;
+  let recallTotal = 0;
+  let recallHit = 0;
 
   const latenciesC: number[] = [];
   const latenciesA: number[] = [];
@@ -316,7 +328,25 @@ async function main() {
       if (conflictOk) conflictDetected += 1;
     }
 
+    let recallOk = true;
+    const missedRecallLabels: string[] = [];
+    if (tc.requiredRecall) {
+      for (const req of tc.requiredRecall) {
+        recallTotal += 1;
+        const found = confirmedMandatoryC.some((c) => req.regex.test(c.statement));
+        if (found) {
+          recallHit += 1;
+        } else {
+          recallOk = false;
+          missedRecallLabels.push(req.label);
+        }
+      }
+    }
+
     const notes: string[] = [];
+    if (tc.requiredRecall && !recallOk) {
+      notes.push(`Missed expected objective recall: ${missedRecallLabels.join(", ")}.`);
+    }
     if (tc.trapCheck) {
       notes.push(
         briefReadyHitTrap
@@ -384,6 +414,7 @@ async function main() {
       briefReadyCTrapRate: `${briefReadyCTrapHits}/${trapCasesTotal} cases over-committed`,
       suppressionAccuracy: `${suppressionPassed}/${suppressionTotal} clean`,
       conflictDetection: `${conflictDetected}/${conflictTotal} detected`,
+      recallCheck: recallTotal > 0 ? `${recallHit}/${recallTotal} explicit objectives recalled` : "N/A",
     },
     cases: results,
   };

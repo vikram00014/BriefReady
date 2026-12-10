@@ -23,7 +23,7 @@ const VAGUE_TERM_PATTERNS: Array<{ term: string; regex: RegExp; explanation: str
   },
   {
     term: "soon",
-    regex: /\b(?:soon|quickly|fast\s+delivery|urgent(?:ly)?)\b/i,
+    regex: /\b(?:soon|quickly|fast\s+delivery|urgent(?:ly)?|jaldi|turant|fatafat)\b/i,
     explanation: "Relative urgency wording does not define an agreed calendar deadline.",
   },
   {
@@ -316,6 +316,7 @@ export interface DeterministicCheckOutcome {
  */
 export function runDeterministicClaimChecks(params: {
   statement: string;
+  claimType?: RequirementClaim["type"];
   suggestedStatus: "confirmed" | "unclear";
   modality: Modality;
   quote: string;
@@ -434,17 +435,37 @@ export function runDeterministicClaimChecks(params: {
       ambiguityReason ?? "Tentative/optional wording — keep outside mandatory launch scope until confirmed.";
   }
 
-  // 5. Approximate quantity warning
-  if (comparator === "approx" && !ambiguityReason) {
+  const statementHasNumbers = extractNumbers(params.statement).length > 0;
+  const isCoreObjectiveOrDeliverable =
+    params.claimType === "objective" || params.claimType === "deliverable";
+
+  // 5. Approximate quantity warning — only downgrade when the claim itself asserts a quantity/duration or timeline/budget,
+  // never downgrade a pure non-numeric high-level deliverable (e.g. "Produce wedding highlight reels") because of an adjacent parenthetical.
+  if (
+    comparator === "approx" &&
+    !ambiguityReason &&
+    (statementHasNumbers || params.claimType === "timeline" || params.claimType === "budget")
+  ) {
     status = "unclear";
     ambiguityReason = "Approximate quantity stated — confirm an exact count before quoting.";
   }
 
-  // 6. Vague subjective wording check (protecting proper nouns like "Fast Checkout")
-  const vague = detectVagueTermInQuote(params.quote);
-  if (vague && modality !== "excluded") {
-    status = "unclear";
-    ambiguityReason = ambiguityReason ?? vague.explanation;
+  // 6. Vague subjective wording check (protecting proper nouns like "Fast Checkout" AND preserving concrete high-level
+  // objectives like "Build a website" when a surrounding sentence also mentions "modern" or "quickly").
+  const vagueInStatement = detectVagueTermInQuote(params.statement);
+  const vagueInQuote = detectVagueTermInQuote(params.quote);
+  const shouldFlagVague =
+    modality !== "excluded" &&
+    (vagueInStatement !== null ||
+      (vagueInQuote !== null &&
+        (!isCoreObjectiveOrDeliverable || params.suggestedStatus === "unclear")));
+
+  if (shouldFlagVague) {
+    const matchedVague = vagueInStatement ?? vagueInQuote;
+    if (matchedVague) {
+      status = "unclear";
+      ambiguityReason = ambiguityReason ?? matchedVague.explanation;
+    }
   }
 
   return {

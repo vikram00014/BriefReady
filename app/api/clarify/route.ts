@@ -23,6 +23,17 @@ function errorResponse(status: number, envelope: ApiErrorEnvelope) {
 export async function POST(request: Request) {
   const requestId = createId("clr");
 
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_JSON_BODY_BYTES) {
+    return errorResponse(413, {
+      ok: false,
+      requestId,
+      code: "PAYLOAD_TOO_LARGE",
+      message: "Clarification payload exceeds 64 KiB.",
+      allowManualFallback: true,
+    });
+  }
+
   let rawText: string;
   try {
     rawText = await request.text();
