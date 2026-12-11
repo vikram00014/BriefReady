@@ -365,6 +365,15 @@ export function runDeterministicClaimChecks(params: {
     };
   }
 
+  // Possession is evidence about an existing resource. A transfer requires a separate promise.
+  if (params.claimType !== "dependency" &&
+      /\b(?:we|i) (?:already )?(?:have|own|possess)\b/i.test(enclosingClause) &&
+      !/\b(?:will|shall|must|please|promise|agree|need to)\b/i.test(enclosingClause)) {
+    return { modality, status: "unclear", verificationState: "insufficient_support", comparator,
+      ambiguityReason: "This passage describes an existing resource. Confirm who will supply or change it.",
+      eligibleForSemanticCheck: false, warnings };
+  }
+
   // 2. Unstated vendor / gateway hallucination guard (e.g., inventing Stripe or Razorpay)
   const inventedVendor = introducesUnstatedVendor(params.statement, params.sourceText);
   if (inventedVendor) {

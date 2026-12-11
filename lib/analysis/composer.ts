@@ -96,7 +96,7 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
   );
 
   const clientResponsibilities = confirmed.filter(
-    (c) => c.modality === "mandatory" && (c.actor === "client" || c.actor === "shared")
+    (c) => c.modality === "mandatory" && c.type === "responsibility" && (c.actor === "client" || c.actor === "shared")
   );
 
   const acceptanceCriteria = confirmed.filter((c) => c.type === "acceptance" && c.modality === "mandatory");
@@ -126,17 +126,22 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
 /**
  * Generates clean, copy-ready Markdown reflecting the exact reviewed revision.
  */
+function markdownText(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/([\\`*_{}\[\]#!|])/g, "\\$1").replace(/[\r\n]+/g, " ");
+}
+
 export function exportBriefToMarkdown(revision: ProjectRevision): string {
   const b = composeBrief(revision);
   const lines: string[] = [];
 
-  lines.push(`# ${b.title}`);
+  lines.push(`# ${markdownText(b.title)}`);
   lines.push(`**Category:** ${b.categoryLabel}  `);
-  lines.push(`**Revision:** ${revision.revisionId}`);
+  lines.push(`**Revision:** ${markdownText(revision.revisionId)}`);
   lines.push("");
 
   lines.push("## Overview");
-  lines.push(b.overview || "To be confirmed");
+  lines.push(markdownText(b.overview) || "To be confirmed");
   lines.push("");
 
   lines.push("## Deliverables Checklist (Confirmed Mandatory Scope Only)");
@@ -147,15 +152,15 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
     for (const item of checklistItems) {
       const done = Boolean(revision.checklistDoneMap[item.id]);
       lines.push(
-        `- [${done ? "x" : " "}] ${item.statement}${formatConstraintNote(item)}${provenanceTag(item)}`
+        `- [${done ? "x" : " "}] ${markdownText(item.statement)}${formatConstraintNote(item)}${provenanceTag(item)}`
       );
     }
   }
   lines.push("");
 
   lines.push("## Timeline & Budget");
-  lines.push(`- **Timeline:** ${b.timelineText}`);
-  lines.push(`- **Budget:** ${b.budgetText}`);
+  lines.push(`- **Timeline:** ${markdownText(b.timelineText)}`);
+  lines.push(`- **Budget:** ${markdownText(b.budgetText)}`);
   lines.push("");
 
   lines.push("## Responsibilities");
@@ -164,7 +169,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
     lines.push("- To be confirmed");
   } else {
     for (const r of b.builderResponsibilities) {
-      lines.push(`- ${r.statement}${provenanceTag(r)}`);
+      lines.push(`- ${markdownText(r.statement)}${provenanceTag(r)}`);
     }
   }
   lines.push("### Client");
@@ -172,7 +177,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
     lines.push("- To be confirmed (e.g., copy, media, approvals)");
   } else {
     for (const r of b.clientResponsibilities) {
-      lines.push(`- ${r.statement}${provenanceTag(r)}`);
+      lines.push(`- ${markdownText(r.statement)}${provenanceTag(r)}`);
     }
   }
   lines.push("");
@@ -180,7 +185,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
   if (b.confirmedConstraints.length > 0) {
     lines.push("## Explicit Constraints & Dependencies");
     for (const c of b.confirmedConstraints) {
-      lines.push(`- ${c.statement}${formatConstraintNote(c)}${provenanceTag(c)}`);
+      lines.push(`- ${markdownText(c.statement)}${formatConstraintNote(c)}${provenanceTag(c)}`);
     }
     lines.push("");
   }
@@ -188,7 +193,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
   if (b.explicitExclusions.length > 0) {
     lines.push("## Explicit Out-of-Scope / Launch Exclusions");
     for (const e of b.explicitExclusions) {
-      lines.push(`- ${e.statement}${provenanceTag(e)}`);
+      lines.push(`- ${markdownText(e.statement)}${provenanceTag(e)}`);
     }
     lines.push("");
   }
@@ -197,7 +202,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
     lines.push("## Optional / Conditional Ideas (Outside Committed Scope)");
     for (const opt of b.optionalOrConditional) {
       const label = opt.modality === "conditional" ? "Conditional" : "Optional";
-      lines.push(`- **${label}:** ${opt.statement}${provenanceTag(opt)}`);
+      lines.push(`- **${label}:** ${markdownText(opt.statement)}${provenanceTag(opt)}`);
     }
     lines.push("");
   }
@@ -205,7 +210,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
   if (b.userDecisions.length > 0) {
     lines.push("## Proposed by Builder (Awaiting Client Confirmation)");
     for (const u of b.userDecisions) {
-      lines.push(`- ${u.statement}`);
+      lines.push(`- ${markdownText(u.statement)}`);
     }
     lines.push("");
   }
@@ -215,7 +220,7 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
     lines.push("- To be confirmed");
   } else {
     for (const a of b.acceptanceCriteria) {
-      lines.push(`- ${a.statement}${provenanceTag(a)}`);
+      lines.push(`- ${markdownText(a.statement)}${provenanceTag(a)}`);
     }
   }
   lines.push("");
@@ -223,14 +228,14 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
   if (b.openIssues.length > 0) {
     lines.push("## Prioritised Questions for the Client");
     b.openIssues.slice(0, 7).forEach((issue, idx) => {
-      lines.push(`${idx + 1}. ${issue.question}`);
+      lines.push(`${idx + 1}. ${markdownText(issue.question)}`);
     });
     lines.push("");
   }
 
   if (revision.freeformNotes.trim()) {
     lines.push("## Additional Notes (User-Authored)");
-    lines.push(revision.freeformNotes.trim());
+    lines.push(markdownText(revision.freeformNotes.trim()));
     lines.push("");
   }
 

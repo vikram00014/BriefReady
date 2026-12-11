@@ -418,7 +418,7 @@ export async function runClarifyPipeline(
   });
 
   const candidateIssues = input.author === "client_clarification" ? input.openIssues.filter(issue =>
-    out.resolvedIssueIds.includes(issue.id) && (!input.targetIssueId || issue.id === input.targetIssueId)) : [];
+    input.targetIssueId ? issue.id === input.targetIssueId : out.resolvedIssueIds.includes(issue.id)) : [];
   candidateIssues.forEach((issue, index) => semanticQuestions.push({
     id: `answer_${index}`, statement: issue.question, issueQuestion: issue.question, quote: input.redactedClarificationText
   }));

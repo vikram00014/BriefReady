@@ -75,3 +75,20 @@ test("Manual review fallback works offline on 390px mobile viewport", async ({ p
   await page.getByRole("button", { name: /Add requirement/i }).click();
   await expect(page.getByText("Deliver 4 responsive pages")).toBeVisible();
 });
+
+test("import preserves existing work and the offline sample exports Markdown", async ({page}) => {
+  await page.goto("/");
+  const input = page.getByLabel("Client request",{exact:true});
+  await input.fill("Keep this original message.");
+  await page.locator('input[type="file"]').setInputFiles({name:"large.txt",mimeType:"text/plain",buffer:Buffer.from("A".repeat(12001))});
+  await expect(input).toHaveValue("Keep this original message.");
+  await expect(page.getByText(/This file contains 12001 characters/)).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({name:"brief.txt",mimeType:"text/plain",buffer:Buffer.from("Design a commuter map.")});
+  await expect(input).toHaveValue("Design a commuter map.");
+  await page.getByRole("button",{name:/open sample walkthrough without ai/i}).click();
+  await expect(page.getByText(/Sample walkthrough · Suggestions generated/)).toBeVisible();
+  await page.getByRole("tab",{name:/Final brief/}).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button",{name:/\.md|download|markdown/i}).first().click();
+  expect((await download).suggestedFilename()).toMatch(/\.md$/);
+});

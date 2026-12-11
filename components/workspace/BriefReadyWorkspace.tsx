@@ -332,7 +332,8 @@ export function BriefReadyWorkspace() {
         revisionId: `rev-${Number(rev.revisionId.replace("rev-", "") || 1) + 1}`,
         parentRevisionId: rev.revisionId,
         categoryOverride: nextCategory,
-        issues: [...regeneratedOpen, ...preservedResolved],
+        issues: [...regeneratedOpen.filter(issue => !preservedResolved.some(saved => saved.question === issue.question))
+            .map(issue => ({ ...issue, id: createId("ISS") })), ...preservedResolved],
         changeSummary: `Switched project type to ${DOMAIN_PROFILES[nextCategory].label}`,
         createdAt: new Date().toISOString(),
       };
@@ -645,6 +646,7 @@ export function BriefReadyWorkspace() {
                         type="button"
                         aria-label={`Delete ${entry.title}`}
                         onClick={async () => {
+                          if (!window.confirm(`Delete the saved draft “${entry.title}” from this browser?`)) return;
                           await deleteSavedProject(entry.projectId);
                           setSavedProjects(await listSavedProjects());
                         }}
@@ -1016,6 +1018,7 @@ export function BriefReadyWorkspace() {
                         >
                           <option value="builder">Your team</option>
                           <option value="client">Client provides</option>
+                          <option value="third_party">Third party</option>
                           <option value="shared">Shared</option>
                         </select>
                         <select

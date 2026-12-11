@@ -21,7 +21,11 @@ import { createId } from "@/lib/utils";
 import { autoRedact } from "@/lib/privacy/redactor";
 
 function clarificationContext(revision: ProjectRevision) {
-  const mask = (text: string) => autoRedact(text).redactedText;
+  const hidden = revision.sources.flatMap(source => source.redactionSegments)
+    .filter(segment => segment.kind === "manual").map(segment => segment.originalValue)
+    .filter(Boolean).sort((a, b) => b.length - a.length);
+  const mask = (text: string) => autoRedact(hidden.reduce((value, term) =>
+    value.replaceAll(term, "[HIDDEN]"), text)).redactedText;
   return {
     existingClaims: revision.claims.map(({ id, type, actor, statement, status, modality }) =>
       ({ id, type, actor, statement: mask(statement), status, modality })),

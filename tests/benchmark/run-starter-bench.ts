@@ -590,7 +590,7 @@ async function main() {
     cases: results,
   };
 
-  const outPath = path.resolve(process.cwd(), "test-results/starter-candidate.json");
+  const outPath = path.resolve(process.cwd(), `test-results/starter-${testedCommit}.json`);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(summary, null, 2) + "\n", "utf8");
   console.log("\n=== SUMMARY (commit " + testedCommit + ") ===");
