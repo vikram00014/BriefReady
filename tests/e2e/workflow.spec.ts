@@ -92,3 +92,28 @@ test("import preserves existing work and the offline sample exports Markdown", a
   await page.getByRole("button",{name:/\.md|download|markdown/i}).first().click();
   expect((await download).suggestedFilename()).toMatch(/\.md$/);
 });
+
+test("privacy approval matches the actual outbound clarification context", async ({page}) => {
+  await page.goto("/");
+  await page.getByLabel("Client request",{exact:true}).fill("Design a poster. Contact mapdesk@example.org for the artwork.");
+  await page.getByRole("button",{name:/review project request/i}).click();
+  const preview = page.locator("#approved-payload-preview");
+  await expect(preview).not.toHaveValue(/example.org/);
+  await preview.fill("Send it to name@example.org.");
+  await expect(page.getByRole("button",{name:/continue with review/i})).toBeDisabled();
+  await page.getByRole("dialog").getByRole("button",{name:/review manually without ai/i}).click();
+  await page.getByRole("tab",{name:/Clarify/}).click();
+  await page.getByLabel("Follow-up client message").fill("Please add a second poster. Send it to desk@example.org.");
+  await page.getByRole("button",{name:"Preview scope changes"}).click();
+  const dialog = page.getByRole("dialog");
+  const approvedText = await dialog.locator("textarea").inputValue();
+  const approvedContext = JSON.parse(await dialog.locator("pre").innerText());
+  const posted = page.waitForRequest(req => req.url().endsWith("/api/clarify"));
+  await page.route("**/api/clarify", route => route.fulfill({status:503,json:{ok:false,message:"Provider unavailable"}}));
+  await dialog.getByRole("button",{name:/continue with review/i}).click();
+  const payload = (await posted).postDataJSON();
+  expect(payload.redactedClarificationText).toBe(approvedText);
+  expect(payload.existingClaims).toEqual(approvedContext.existingClaims);
+  expect(payload.openIssues).toEqual(approvedContext.openIssues);
+  expect(JSON.stringify(payload)).not.toContain("example.org");
+});

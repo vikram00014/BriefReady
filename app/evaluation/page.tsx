@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import rawBenchmarkData from "@/lib/benchmark/round2-results.json";
+import finalResults from "@/lib/benchmark/round2-external-final.json";
+import rawBenchmarkData from "@/lib/benchmark/starter-final.json";
 import publicCases from "@/lib/benchmark/public-briefs-results.json";
 
 interface BenchmarkCaseResult {
@@ -68,6 +69,7 @@ export default function EvaluationPage() {
     metrics,
     cases,
   } = benchmarkData;
+  const final = finalResults.metrics;
   const sortedLatencies = [...cases.map((c) => c.latencyMs)].sort((a, b) => a - b);
   const internalUnverifiedDisplay = metrics.internalUnverifiedRate ?? metrics.unsupportedRate ?? "—";
 
@@ -88,6 +90,20 @@ export default function EvaluationPage() {
         </p>
       </div>
 
+      <section className="card-surface space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Round 2 release · ten external requests</h2>
+        <p>Five requests completed on the first model, four completed on the fallback, and one timed out. All ten attempts count toward latency and objective recall.</p>
+        <p><strong>{final.covered}/{final.objectives} objectives recovered</strong> across the ten briefs.
+          {" "}{final.supported}/{final.predictions} confirmed statements were supported when an omitted owner was allowed.
+          Requiring the correct owner reduced precision to <strong>{final.strictSupported}/{final.predictions}</strong>.
+          The source contained {final.exactQuotes}/{final.claims} proposed quotes at the recorded offsets.</p>
+        <p>Median {Number(final.medianMs / 1000).toFixed(2)} seconds · p95 {(final.p95Ms / 1000).toFixed(2)} seconds.
+           AI-assisted scoring compared predictions with the frozen objectives. Independent human scoring is pending.</p>
+        <p>All seven separately frozen briefs completed. The six live reply checks correctly kept four decisions open and settled two, including an explicit refusal. These small suites still exposed ownership errors. The raw results and fixed reference objectives are available in the repository.</p>
+        <details><summary className="cursor-pointer font-semibold">Inspect the ten outcomes</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">{finalResults.cases.map(c => <li key={c.label}><strong>{c.label}.</strong> {c.scoringNote}</li>)}</ul>
+        </details>
+      </section>
       {/* Honest sample-size, split & internal-vs-human verification disclaimer */}
       <div className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--amber-ink)]">
         <strong>Development starter suite ({sampleSize} synthetic requests — not a held-out evaluation):</strong> Run on{" "}
@@ -286,7 +302,7 @@ export default function EvaluationPage() {
       </details>
 
       <section className="card-surface space-y-3 p-5">
-        <h2 className="text-lg font-semibold">Ten public freelance briefs</h2>
+        <h2 className="text-lg font-semibold">Historical baseline · ten public freelance briefs</h2>
         <p>On 11 December 2026 we ran the AI pipeline once on each of ten short, anonymized adaptations of public job posts. Expected deliverables were recorded before inference. Five runs returned claims, four reported provider unavailability and one timed out.</p>
         <p><strong>Precision 85% (17/20).</strong> We counted a confirmed mandatory statement as correct when its scope and assigned owner were supported. <strong>Overall recall 38% (14/37).</strong> Successful-review recall was <strong>82% (14/17)</strong>. A requirement counted only when the output preserved its material details and ownership. Failed requests contributed zero recovered requirements. The local fallback was evaluated separately.</p>
         <p>The inputs came from outside the development suite. An AI reviewer prepared the adaptations and checked the outputs against the recorded objectives. Independent human scoring remains pending.</p>

@@ -1,0 +1,58 @@
+# Round 2 release audit
+
+Team Marvel · Vikram Kadam · 11 December 2026
+
+The public baseline at the start of this review was `5b0a942`. The working tree included unpublished local extraction, privacy, storage and accessibility changes. They were retained in `55ef366`. Live evaluation uses synthetic requests or anonymized public job adaptations. Production logs record operation metadata.
+
+| Priority and location | Reproduction and original behavior | Expected behavior and repair | Regression evidence |
+|---|---|---|---|
+| Critical · `lib/ai/pipeline.ts` | Select a budget question and submit an unrelated reply. The published pipeline treated targeting as resolution. The inherited patch still trusted the extractor's list. | A question gets its own semantic verdict. An unanswered or conflicting decision stays open. Builder suggestions cannot resolve client decisions. | Mock integration suite and six live reply cases. |
+| Critical · `lib/ai/gemini.ts` | Keep a statement unchanged and change its owner or numeric constraint. The verifier received only the statement and quote. | Check the structured fields and quoted evidence together. Validate every returned decision. Retain missing verdicts for review. | Partial-verdict provider test, source-grounding integration suite and actor grading. |
+| Critical · `lib/state/revisionReducer.ts` | Edit the actor on an AI-supported claim. The original verification badge survived. | Invalidate on actor, status, modality, statement and source occurrence changes. Keep builder proposals pending. | Release-integrity tests reproduced the original failure and pass after repair. |
+| Critical · `lib/ai/pipeline.ts`, `lib/analysis/composer.ts` | Return a scope alert with an invented admin panel. The alert copied generated additions and suggested prose. | Compose the alert from checked claims. Derive the default overview from current confirmed scope. Label user-edited overviews separately in stored state. | Mock scope-change integration test excludes the invented item. |
+| High · `lib/privacy/redactor.ts`, `PrivacyShieldDialog.tsx` | Mask overlapping ranges 0–5 and 2–9. Characters 5–9 leaked. Typing a detected contact back into an edited preview also allowed submission. | Merge overlapping spans and block detected sensitive edits. Preview the exact earlier context, with an opt-out. Persist custom term masking when preparing context from a restored draft. | Overlap regression, UTF-16 redactor tests and clarification privacy checks. Automatic detection has limited pattern coverage. |
+| High · `lib/analysis/evidenceLock.ts`, `lib/analysis/readiness.ts` | Inspect repeated or case-drifted quotes, an existing asset treated as a future obligation, or a ready label inferred from a summary. | Fail closed on ambiguous/case-drifted evidence. Distinguish ownership from a commitment. Require supported mandatory category evidence and no open decisions for readiness. | EvidenceLock, reducer, readiness and project-equipment tests. External assessment checks residual semantic errors. |
+| High · `lib/ai/gemini.ts` | A slow primary could consume verification time, and the provider adapter treated missing Decisions answers as a complete batch. | Budget extraction separately, stop on quota and safety failures, honor Retry-After and distinguish partial semantic coverage. Keep source text usable on failure. | Mocked 429, missing-model fallback and malformed-verdict tests, plus genuine live runs. |
+| High · `components/clarify/ClarificationPanel.tsx`, reducer | Two requests or an undo/edit branch could present a result for the wrong revision. Length-based claim IDs could collide. | Bind proposals to operation and revision, cancel outdated requests, apply via functional state update, reject source and claim collisions, use random IDs. | Revision-bound apply, undo tests and public clarification smoke. Browser concurrency coverage is limited. |
+| High · `app/api/*`, `next.config.ts` | Content-Length was optional and full text was allocated before the byte check. Cross-origin JSON had no explicit origin check. | Bound the incoming stream at 64 KiB, require JSON, and reject a mismatched browser Origin. Add CSP restrictions on connections, objects, forms, base URI and framing. | Synthetic route boundary tests and deployed response headers. Rate limits are per warm instance. |
+| High · `package.json` | Initial clean install reported two critical and one moderate development dependency findings. | Upgrade Vitest and pin direct versions to the lockfile. | Clean install and npm audit on the release lockfile. |
+| Major · `components/workspace/BriefReadyWorkspace.tsx`, header | Importing a large file silently discarded the tail. Header and tabs overflowed at 320 CSS pixels. | Keep the original draft on oversized import and allow narrow navigation to wrap. | File import test and Chrome/Firefox width checks at 320, 390, 768 and 1280 pixels. |
+| Major · `lib/analysis/composer.ts` | Raw user-authored HTML or link markup could be interpreted by a downstream Markdown viewer. | Escape inserted Markdown and HTML metacharacters in exported prose. | Literal Markdown export unit test. |
+| Major · `lib/storage/indexedDb.ts` | Browser storage can be blocked; a persistent save cannot succeed. | Use an in-tab draft fallback, disclose its lifetime and confirm individual draft deletion. | Blocked-storage browser test and reload check. |
+
+## Evidence boundaries
+
+The historical external run recorded four generic provider-unavailable responses and one timeout. It did not retain the underlying HTTP status for the four failures. Authentication, schema rejection, model unavailability and quota exhaustion cannot be reconstructed from those records. Current runs retain sanitized status, model and error category. The configured API key listed both selected Flash Lite models and Gemini Decision. The account quota figures came from the participant’s AI Studio dashboard snapshot. Project limits and live model availability can change.
+
+Automated accessibility scans cover selected Chrome screens and serious or critical violations. Keyboard paths additionally run in WebKit on Windows. Firefox covers viewport and offline-after-load scenarios. Fresh offline navigation, assistive-technology user studies, distributed rate limiting, and independent human benchmark adjudication remain outside the measured coverage.
+
+## Release measurements
+
+External benchmark engine commit `dd3fc2f`. The ten requests were anonymized adaptations, so the reference list was known during development. Seven additional synthetic requests had reference objectives frozen before inference. The inputs and expected reply outcomes are checked into `tests/benchmark/`.
+
+| External regression measure | Historical | Final engine |
+|---|---:|---:|
+| Completed including fallback | 5/10 | 9/10 |
+| First extraction model succeeded | Unrecorded | 5/10 |
+| Completed on fallback | Unrecorded | 4/10 (4/5 primary failures) |
+| Confirmed mandatory statements supported | 17/20 | 38/39 |
+| Correct owner | Unrecorded | 33/39 |
+| Supported statement and correct owner | Unrecorded separately | 32/39 |
+| Frozen objectives recovered | 14/37 | 31/37 |
+| Quotes found at recorded offsets, all candidates | Unrecorded | 42/43 |
+| Optional ideas incorrectly made mandatory | Unrecorded | 0/39 confirmed statements |
+| Median / nearest-rank p95 latency, including failures | Unrecorded | 6.60 s / 12.27 s |
+
+The historical scoring counted neutral, unspecified ownership on a constraint as acceptable. To expose missing owners in the current assessment, the strict metric intersects supported statements with correct actors. Six otherwise supported statements omitted an identifiable owner. One additional prediction expanded menu changes to a site build. Recall credits objectives materially present in the statements, including related statements taken together. A failed request earns zero recall. Precision only has a denominator when claims were emitted. Results are AI-assisted judgments, without independent human adjudication. Internal verification is not ground truth.
+
+The final live reply suite settled two definite answers (including a negative yes/no answer) and kept four vague, unrelated, incomplete or contradictory budget/platform/date replies open, 6/6. The earlier candidate got 4/6, including one provider failure. The additional seven briefs all completed; they include Hindi, Hinglish and a third-party printer. Wrong or unspecified ownership remained visible, including the venue misclassified as the client. Source and run data are in `lib/benchmark/`.
+
+The external run on intermediate commit `55ef366` is retained as `round2-external-candidate.json`. A separate precommit trial completed 10/10 public requests. The scored final result uses the committed engine run including its timeout. No run was substituted for a less successful final result.
+
+The clean release engine installation passed npm audit with zero reported advisories. A literal scan of the tracked files and emitted client JavaScript found zero matches for the configured Gemini key. The scope of this check is the current source and production browser bundles. The shared provider budget can still be exhausted.
+
+## Acceptance record
+
+The final 15-case starter run on `dd3fc2f` returned 15 valid revisions, 56/56 exact confirmed-claim citations, 29/29 scripted objectives and zero matches on 13 optional/excluded scope traps. Median pipeline latency was 3.86 s and p95 was 7.13 s. The original starter run (58/58 citations) and all ten original external cases remain in the repository.
+
+The Windows acceptance run passed lint, TypeScript, production build, 47 unit/integration checks and 17 browser checks. The WebKit copy of the Chrome-only accessibility scan was intentionally skipped. Browser coverage includes a real masked clarification request capture, file import and Markdown download. The live suites ran separately with genuine provider calls.

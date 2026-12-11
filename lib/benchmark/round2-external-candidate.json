@@ -1,0 +1,582 @@
+{
+  "analysisCommit": "55ef366bedebe2c5140f502bc9bdf5fd1f6b3e06",
+  "metrics": {
+    "firstAttempt": 5,
+    "completed": 9,
+    "fallback": 4,
+    "supported": 34,
+    "predictions": 37,
+    "covered": 31,
+    "objectives": 37,
+    "correctActor": 30,
+    "medianMs": 6062.0,
+    "p95Ms": 12279,
+    "exactQuotes": 39,
+    "claims": 41
+  },
+  "cases": [
+    {
+      "label": "Software demo",
+      "predictions": [
+        {
+          "statement": "An editor for a software walkthrough",
+          "actor": "builder",
+          "quotes": [
+            "editor for a software walkthrough"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Export a vertical version",
+          "actor": "builder",
+          "quotes": [
+            "vertical version"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Export a landscape version",
+          "actor": "builder",
+          "quotes": [
+            "landscape version"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Put a demo-booking invitation on the closing frame",
+          "actor": "builder",
+          "quotes": [
+            "Put a demo-booking invitation on the closing frame."
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 3841,
+      "claimCount": 4,
+      "exactQuotes": 4,
+      "attempts": 2,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.5-flash-lite",
+      "supported": [
+        2,
+        3,
+        4
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3
+      ],
+      "correctActor": [
+        2,
+        3,
+        4
+      ],
+      "scoringNote": "Hiring an editor is not a project output."
+    },
+    {
+      "label": "Shopify pages",
+      "predictions": [
+        {
+          "statement": "Create a product page template for the existing Shopify theme.",
+          "actor": "builder",
+          "quotes": [
+            "product page"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Create an advertorial template for the existing Shopify theme.",
+          "actor": "builder",
+          "quotes": [
+            "advertorial"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Ensure page sections are editable by staff.",
+          "actor": "builder",
+          "quotes": [
+            "Staff should be able to edit the page sections"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide instructions for making updates.",
+          "actor": "builder",
+          "quotes": [
+            "include instructions for making updates"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 8855,
+      "claimCount": 4,
+      "exactQuotes": 4,
+      "attempts": 3,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.1-flash-lite",
+      "supported": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "correctActor": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "scoringNote": "Both templates, staff editing and instructions appear."
+    },
+    {
+      "label": "Screen recording",
+      "predictions": [
+        {
+          "statement": "Edit software footage into a web demo",
+          "actor": "builder",
+          "quotes": [
+            "edit our software footage into a web demo"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Match narration to screen actions",
+          "actor": "builder",
+          "quotes": [
+            "Match the narration to the screen actions"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Mask private fields identified by the client",
+          "actor": "builder",
+          "quotes": [
+            "mask the private fields we point out"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Client provides the script",
+          "actor": "client",
+          "quotes": [
+            "We already have a script"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 8217,
+      "claimCount": 4,
+      "exactQuotes": 4,
+      "attempts": 3,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.1-flash-lite",
+      "supported": [
+        1,
+        2,
+        3
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3
+      ],
+      "correctActor": [
+        1,
+        2,
+        3
+      ],
+      "scoringNote": "Possession of a script is not a promise to supply it."
+    },
+    {
+      "label": "Education video",
+      "predictions": [
+        {
+          "statement": "Landscape demo video for an education product",
+          "actor": "builder",
+          "quotes": [
+            "landscape demo"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Burned-in captions",
+          "actor": "builder",
+          "quotes": [
+            "burned-in captions"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Editable project files",
+          "actor": "builder",
+          "quotes": [
+            "editable project"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 3619,
+      "claimCount": 5,
+      "exactQuotes": 4,
+      "attempts": 2,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.5-flash-lite",
+      "supported": [
+        1,
+        2,
+        3
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        4
+      ],
+      "correctActor": [
+        1,
+        2,
+        3
+      ],
+      "scoringNote": "The separate SRT is missing."
+    },
+    {
+      "label": "Mobile design",
+      "predictions": [
+        {
+          "statement": "Map the user flows",
+          "actor": "unspecified",
+          "quotes": [
+            "map the user flows"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Build a clickable Figma prototype",
+          "actor": "unspecified",
+          "quotes": [
+            "build a clickable Figma prototype"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Hand over a reusable component library",
+          "actor": "unspecified",
+          "quotes": [
+            "hand over a reusable component library"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide developer handoff notes",
+          "actor": "unspecified",
+          "quotes": [
+            "developer handoff notes"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 4023,
+      "claimCount": 4,
+      "exactQuotes": 4,
+      "attempts": 2,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.5-flash-lite",
+      "supported": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "correctActor": [],
+      "scoringNote": "All outputs appear. Ownership is unspecified for work directly requested of the builder."
+    },
+    {
+      "label": "Restaurant site",
+      "predictions": [
+        {
+          "statement": "Finish the WordPress restaurant site",
+          "actor": "builder",
+          "quotes": [
+            "finish our five-page WordPress restaurant site"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Create a five-page website",
+          "actor": "builder",
+          "quotes": [
+            "five-page"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Use the approved layout",
+          "actor": "unspecified",
+          "quotes": [
+            "using the approved layout"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Size and place photographs",
+          "actor": "builder",
+          "quotes": [
+            "Size and place our photographs"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Test the existing contact forms",
+          "actor": "builder",
+          "quotes": [
+            "test the existing contact forms"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 3249,
+      "claimCount": 5,
+      "exactQuotes": 5,
+      "attempts": 2,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.5-flash-lite",
+      "supported": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "coveredObjectives": [
+        2,
+        3
+      ],
+      "correctActor": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "scoringNote": "Creating a website overstates finishing an existing site. The layout is a constraint; 'Use the approved layout' omits ownership but is source-supported."
+    },
+    {
+      "label": "Menu site",
+      "predictions": [
+        {
+          "statement": "Build a Django menu site",
+          "actor": "builder",
+          "quotes": [
+            "Django menu site"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Implement category filters",
+          "actor": "builder",
+          "quotes": [
+            "category filters"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Implement a contact form",
+          "actor": "builder",
+          "quotes": [
+            "contact form"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Build an admin screen for staff to manage dishes",
+          "actor": "builder",
+          "quotes": [
+            "admin screen to manage dishes"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide project setup instructions",
+          "actor": "builder",
+          "quotes": [
+            "setup instructions"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 8101,
+      "claimCount": 6,
+      "exactQuotes": 5,
+      "attempts": 3,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.1-flash-lite",
+      "supported": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "correctActor": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "scoringNote": "All four objectives appear."
+    },
+    {
+      "label": "Logo handoff",
+      "predictions": [
+        {
+          "statement": "Refine our logo",
+          "actor": "builder",
+          "quotes": [
+            "refine our logo"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Supply an editable Illustrator file",
+          "actor": "builder",
+          "quotes": [
+            "supply an editable Illustrator file"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide a vector PDF for the manufacturer",
+          "actor": "builder",
+          "quotes": [
+            "a vector PDF for the manufacturer"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide an SVG version",
+          "actor": "builder",
+          "quotes": [
+            "an SVG version"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide a transparent PNG",
+          "actor": "builder",
+          "quotes": [
+            "a transparent PNG"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 3288,
+      "claimCount": 5,
+      "exactQuotes": 5,
+      "attempts": 2,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.5-flash-lite",
+      "supported": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "coveredObjectives": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "correctActor": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "scoringNote": "All five handoff outputs appear."
+    },
+    {
+      "label": "Can artwork",
+      "predictions": [
+        {
+          "statement": "Recreate the logo as a vector file",
+          "actor": "builder",
+          "quotes": [
+            "Recreate our logo as a vector"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Rebuild four can designs on manufacturer dielines",
+          "actor": "builder",
+          "quotes": [
+            "Rebuild four can designs on the manufacturer's dielines"
+          ],
+          "verification": "exact_and_supported"
+        },
+        {
+          "statement": "Provide editable source files",
+          "actor": "builder",
+          "quotes": [
+            "provide the editable sources"
+          ],
+          "verification": "exact_and_supported"
+        }
+      ],
+      "elapsedMs": 10309,
+      "claimCount": 4,
+      "exactQuotes": 4,
+      "attempts": 3,
+      "verificationMode": "ai_verified",
+      "model": "gemini-3.1-flash-lite",
+      "supported": [
+        1,
+        2,
+        3
+      ],
+      "coveredObjectives": [
+        1,
+        3,
+        4
+      ],
+      "correctActor": [
+        1,
+        2,
+        3
+      ],
+      "scoringNote": "Missing print-resolution fruit artwork."
+    },
+    {
+      "label": "Pouch artwork",
+      "predictions": [],
+      "elapsedMs": 12279,
+      "code": "TIMEOUT",
+      "error": "AI analysis reached the 25-second deadline.",
+      "supported": [],
+      "coveredObjectives": [],
+      "correctActor": [],
+      "scoringNote": "Extraction timed out; no objectives recovered."
+    }
+  ]
+}

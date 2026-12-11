@@ -106,7 +106,7 @@ function PrivacyReview({
                 {title}
               </h1>
               <p className="mt-0.5 text-xs text-[var(--muted)]">
-                Your original message stays on your device. Check the text below before sending it for AI review.
+                Check the text below. Gemini receives the approved wording, including any details left visible.
               </p>
             </div>
           </div>

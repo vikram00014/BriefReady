@@ -45,7 +45,7 @@ npm run start
 
 After building, run `npx playwright install firefox webkit` and `npm run test:e2e` with desktop Chrome installed. Playwright starts the production server on port 3187. The suite checks keyboard navigation, clipboard fallback, blocked draft storage, offline manual entry and automated accessibility rules.
 
-The evaluation page includes a first-run audit of ten adapted public freelance requests. Frozen inputs and expected deliverables are in `tests/benchmark/public-briefs.json`. The scored outputs in `lib/benchmark/public-briefs-results.json` use one-based indices into each case's expected objectives and predictions. The recorded sample used the baseline AI pipeline from commit `5b0a942`. Independent human grading is pending.
+The evaluation page includes release results and a historical first-run audit of ten adapted public freelance requests. Frozen inputs and expected deliverables are in `tests/benchmark/public-briefs.json`. The scored outputs in `lib/benchmark/public-briefs-results.json` use one-based indices into each case's expected objectives and predictions. The recorded sample used the baseline AI pipeline from commit `5b0a942`. Independent human grading is pending.
 
 Open [http://localhost:3000](http://localhost:3000).
 
@@ -72,3 +72,9 @@ Results are written under `test-results/`. The starter benchmark includes a sepa
 1. Freeze the 100-case benchmark and obtain independent human labels for ownership, evidence and scope.
 2. Rank questions by decision dependencies and measure how many replies are needed to produce an estimate.
 3. Add a persistent, source-linked multi-reply change history with explicit supersession and conflict resolution.
+
+## Release evidence
+
+The external regression run on engine commit `dd3fc2f` completed 5/10 requests on the first model and 9/10 including fallback. It recovered 31/37 expected objectives. Of 39 confirmed mandatory statements, 38 had supported scope and 32 also had the correct actor. Across all ten attempts, median latency was 6.60 seconds and p95 was 12.27 seconds. These small, AI-assisted results fall short of the first-attempt, strict precision and recall targets.
+
+See [the issue register](RELEASE-AUDIT.md), [scored release outputs](lib/benchmark/round2-external-final.json) and [the public reliability page](https://briefready-beige.vercel.app/evaluation). The published app displays its own deployment commit. Documentation and evidence commits can follow the evaluated engine commit.

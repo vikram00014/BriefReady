@@ -1,0 +1,38 @@
+[
+  {
+    "question": "What is the maximum project budget?",
+    "reply": "We can spend up to 600 euros.",
+    "expected": true,
+    "resolved": true
+  },
+  {
+    "question": "What is the maximum project budget?",
+    "reply": "Sounds good to me.",
+    "expected": false,
+    "resolved": false
+  },
+  {
+    "question": "What is the maximum project budget?",
+    "reply": "Our brand color is blue.",
+    "expected": false,
+    "resolved": false
+  },
+  {
+    "question": "Do you want a printed booklet at launch?",
+    "reply": "No, please leave the printed booklet out.",
+    "expected": true,
+    "resolved": true
+  },
+  {
+    "question": "Which platforms and languages must launch?",
+    "reply": "Android for now. Languages are still undecided.",
+    "expected": false,
+    "resolved": false
+  },
+  {
+    "question": "When is final delivery due?",
+    "reply": "Next Friday or next month; we haven't decided.",
+    "expected": false,
+    "resolved": false
+  }
+]

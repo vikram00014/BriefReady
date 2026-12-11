@@ -1,0 +1,458 @@
+[
+  {
+    "label": "Website",
+    "predictions": [
+      {
+        "statement": "Build a museum website",
+        "actor": "builder",
+        "quotes": [
+          "museum website"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Include a map",
+        "actor": "builder",
+        "quotes": [
+          "a map"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Include a ticket link",
+        "actor": "builder",
+        "quotes": [
+          "a ticket link"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Domain is already owned",
+        "actor": "client",
+        "quotes": [
+          "We already own the domain."
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 4229,
+    "claimCount": 5,
+    "exactQuotes": 5,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Build a museum website"
+      },
+      {
+        "type": "functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Include a map"
+      },
+      {
+        "type": "functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Include a ticket link"
+      },
+      {
+        "type": "dependency",
+        "actor": "client",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Domain is already owned"
+      },
+      {
+        "type": "functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "excluded",
+        "statement": "No ticket checkout"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "Website, map and ticket link recovered. Checkout remains excluded."
+  },
+  {
+    "label": "Ecommerce",
+    "predictions": [
+      {
+        "statement": "Create a product catalog for the shop",
+        "actor": "builder",
+        "quotes": [
+          "catalog बनाओ"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Catalog contains 12 products",
+        "actor": "builder",
+        "quotes": [
+          "12 products"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Budget is no more than ₹35,000",
+        "actor": "unspecified",
+        "quotes": [
+          "₹35,000 से ज़्यादा नहीं"
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 5804,
+    "claimCount": 4,
+    "exactQuotes": 4,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Create a product catalog for the shop"
+      },
+      {
+        "type": "non_functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Catalog contains 12 products"
+      },
+      {
+        "type": "functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "excluded",
+        "statement": "Online payment is not required at this time"
+      },
+      {
+        "type": "budget",
+        "actor": "unspecified",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Budget is no more than ₹35,000"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "The catalogue quantity and budget cap were preserved. Online payment remains excluded."
+  },
+  {
+    "label": "Mobile",
+    "predictions": [
+      {
+        "statement": "Build an Android check-in app",
+        "actor": "builder",
+        "quotes": [
+          "Android check-in app"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "The venue supplies QR codes",
+        "actor": "client",
+        "quotes": [
+          "The venue supplies QR codes"
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 7066,
+    "claimCount": 3,
+    "exactQuotes": 3,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Build an Android check-in app"
+      },
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "unclear",
+        "modality": "conditional",
+        "statement": "Add iOS app"
+      },
+      {
+        "type": "dependency",
+        "actor": "client",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "The venue supplies QR codes"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "Android confirmed and iOS conditional. The venue was labelled client, but the text only identifies the venue."
+  },
+  {
+    "label": "Design",
+    "predictions": [
+      {
+        "statement": "Design two postcards",
+        "actor": "builder",
+        "quotes": [
+          "two postcards"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Design a print-ready envelope",
+        "actor": "builder",
+        "quotes": [
+          "print-ready envelope"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Existing logo must be used",
+        "actor": "client",
+        "quotes": [
+          "existing logo must be used"
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 3533,
+    "claimCount": 3,
+    "exactQuotes": 3,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Design two postcards"
+      },
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Design a print-ready envelope"
+      },
+      {
+        "type": "dependency",
+        "actor": "client",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Existing logo must be used"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "Both requested print outputs recovered. The logo-use constraint was assigned to the client."
+  },
+  {
+    "label": "Software",
+    "predictions": [
+      {
+        "statement": "Export attendance as CSV",
+        "actor": "unspecified",
+        "quotes": [
+          "Export attendance as CSV"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Export attendance every Friday",
+        "actor": "unspecified",
+        "quotes": [
+          "every Friday"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "The school sends the roster",
+        "actor": "third_party",
+        "quotes": [
+          "The school sends the roster"
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 3384,
+    "claimCount": 4,
+    "exactQuotes": 4,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "functional",
+        "actor": "unspecified",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Export attendance as CSV"
+      },
+      {
+        "type": "timeline",
+        "actor": "unspecified",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Export attendance every Friday"
+      },
+      {
+        "type": "dependency",
+        "actor": "third_party",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "The school sends the roster"
+      },
+      {
+        "type": "functional",
+        "actor": "unspecified",
+        "status": "unclear",
+        "modality": "optional",
+        "statement": "Add reminders later"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "CSV and weekly timing appear separately. The school supplies the roster. Reminder remained optional."
+  },
+  {
+    "label": "Video",
+    "predictions": [
+      {
+        "statement": "Edit three interviews into one 90-second trailer",
+        "actor": "builder",
+        "quotes": [
+          "Edit three interviews into one 90-second trailer."
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Include English captions",
+        "actor": "builder",
+        "quotes": [
+          "Include English captions."
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Deliver next Wednesday",
+        "actor": "unspecified",
+        "quotes": [
+          "Deliver next Wednesday."
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 4279,
+    "claimCount": 3,
+    "exactQuotes": 3,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Edit three interviews into one 90-second trailer"
+      },
+      {
+        "type": "functional",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Include English captions"
+      },
+      {
+        "type": "timeline",
+        "actor": "unspecified",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Deliver next Wednesday"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "The trailer duration, captions and relative deadline were preserved."
+  },
+  {
+    "label": "Mixed",
+    "predictions": [
+      {
+        "statement": "Build a website booking form",
+        "actor": "builder",
+        "quotes": [
+          "Website ka booking form banao"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Design a poster",
+        "actor": "builder",
+        "quotes": [
+          "ek poster design karo"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Printer handles printing",
+        "actor": "third_party",
+        "quotes": [
+          "Printer handles printing"
+        ],
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Budget maximum 18,000 rupees",
+        "actor": "unspecified",
+        "quotes": [
+          "₹18,000"
+        ],
+        "verification": "exact_and_supported"
+      }
+    ],
+    "elapsedMs": 6935,
+    "claimCount": 4,
+    "exactQuotes": 4,
+    "attempts": 2,
+    "verificationMode": "ai_verified",
+    "claims": [
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Build a website booking form"
+      },
+      {
+        "type": "deliverable",
+        "actor": "builder",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Design a poster"
+      },
+      {
+        "type": "responsibility",
+        "actor": "third_party",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Printer handles printing"
+      },
+      {
+        "type": "budget",
+        "actor": "unspecified",
+        "status": "confirmed",
+        "modality": "mandatory",
+        "statement": "Budget maximum 18,000 rupees"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "scoringNote": "Booking form, poster, printer responsibility and budget cap appear in the output."
+  }
+]

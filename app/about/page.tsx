@@ -45,7 +45,7 @@ export default function AboutPage() {
             <h2 className="m-0 text-base font-semibold text-[var(--ink)]">1. What stays on your device</h2>
           </div>
           <ul className="mt-3 mb-0 list-disc space-y-1.5 pl-5 text-sm text-[var(--muted)]">
-            <li>Your original unredacted client message and the local masking map never leave your browser.</li>
+            <li>Your browser keeps the source copy and masking map. Gemini receives the wording visible in the approved preview. If you leave a message unmasked, the preview can contain the entire original message.</li>
             <li>No user account, login, or cloud database is required to review, edit, or copy briefs.</li>
             <li>
               If you choose <strong>Review manually without AI</strong>, zero text is transmitted to any external AI
@@ -70,7 +70,7 @@ export default function AboutPage() {
             </li>
             <li>
               Only the text you explicitly approve is forwarded through our server route to Google Gemini to extract
-              requirements and verify whether the wording supports each claim.
+              requirements and verify whether the wording supports each claim. Follow-up checks also show earlier claims and open questions. Uncheck the context option to omit them.
             </li>
             <li>Our server routes do not log client message bodies and discard the payload after responding.</li>
           </ul>
