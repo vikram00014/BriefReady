@@ -12,8 +12,10 @@ function legacyCopy(text: string): boolean {
   field.setAttribute("readonly", "");
   field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
   document.body.append(field);
-  field.select();
   try {
+    field.focus({ preventScroll: true });
+    field.select();
+    field.setSelectionRange(0, text.length);
     return document.execCommand("copy");
   } catch {
     return false;

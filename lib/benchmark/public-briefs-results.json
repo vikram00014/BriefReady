@@ -1,0 +1,305 @@
+[
+  {
+    "label": "Software demo",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Demo-Video-Editor-Sec-App-Walkthrough_~022129909691051763980/",
+    "input": "We need an editor for a software walkthrough. Please export a vertical version and a landscape version. Put a demo-booking invitation on the closing frame.",
+    "expected": [
+      "vertical export",
+      "landscape export",
+      "closing invitation"
+    ],
+    "predictions": [
+      {
+        "statement": "Provide an editor for a software walkthrough",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Export a vertical version",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Export a landscape version",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Put a demo-booking invitation on the closing frame",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "coveredObjectives": [
+      1,
+      2,
+      3
+    ],
+    "supportedPredictions": [
+      2,
+      3,
+      4
+    ],
+    "note": "Recruiting an editor was turned into a builder obligation."
+  },
+  {
+    "label": "Shopify pages",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Shopify-Developer-Needed-Code-Product-and-Advertorial-Pages_~022100297933018969782/",
+    "input": "Our store needs two templates in its current Shopify theme: a product page and an advertorial. Staff should be able to edit the page sections. Please include instructions for making updates.",
+    "expected": [
+      "product template",
+      "advertorial template",
+      "editable sections",
+      "handoff instructions"
+    ],
+    "predictions": [
+      {
+        "statement": "Create two templates in the current Shopify theme",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Create a product page template",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Create an advertorial template",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Staff should be able to edit page sections",
+        "actor": "client",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Include instructions for making updates",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "coveredObjectives": [
+      1,
+      2,
+      4
+    ],
+    "supportedPredictions": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "note": "Editable sections were assigned to the client."
+  },
+  {
+    "label": "Screen recording",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Product-Demo-Video-Editor-Turn-Raw-Screen-Recordings-Into-Polished-Min-Walkthrough_~022106733588039285755/",
+    "input": "Please edit our software footage into a web demo. Match the narration to the screen actions and mask the private fields we point out. We already have a script.",
+    "expected": [
+      "edited web demo",
+      "synchronized narration",
+      "masked fields"
+    ],
+    "predictions": [
+      {
+        "statement": "Edit software footage into a web demo",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Match the narration to the screen actions",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Mask the private fields indicated by the client",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Already have a script provided for the project",
+        "actor": "client",
+        "verification": "exact_and_supported"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "coveredObjectives": [
+      1,
+      2,
+      3
+    ],
+    "supportedPredictions": [
+      1,
+      2,
+      3
+    ],
+    "note": "The available script was turned into a client commitment."
+  },
+  {
+    "label": "Education video",
+    "source": "https://www.upwork.com/freelance-jobs/apply/B2B-product-demo-video-for-edtech-app_~022120548193234316959/",
+    "input": "Our education product needs a landscape demo. Supply burned-in captions, a separate SRT and the editable project. We might use an on-camera presenter.",
+    "expected": [
+      "landscape demo",
+      "burned-in captions",
+      "SRT",
+      "editable project"
+    ],
+    "predictions": [],
+    "error": "AI provider is temporarily unavailable.",
+    "coveredObjectives": [],
+    "supportedPredictions": [],
+    "note": ""
+  },
+  {
+    "label": "Mobile design",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Designer-for-Mental-Wellness-Mobile-App-Figma-iOS-and-Android_~022124230294390055125/",
+    "input": "For our wellbeing app please map the user flows, build a clickable Figma prototype and hand over a reusable component library. The team also needs developer handoff notes.",
+    "expected": [
+      "user flows",
+      "clickable prototype",
+      "component library",
+      "handoff notes"
+    ],
+    "predictions": [],
+    "error": "AI analysis reached the 25-second deadline.",
+    "coveredObjectives": [],
+    "supportedPredictions": [],
+    "note": ""
+  },
+  {
+    "label": "Restaurant site",
+    "source": "https://www.upwork.com/freelance-jobs/apply/WordPress-website-for-restaurant_~022123739074278987406/",
+    "input": "Please finish our five-page WordPress restaurant site using the approved layout. Size and place our photographs, then test the existing contact forms.",
+    "expected": [
+      "finish five pages in approved layout",
+      "size and place photos",
+      "test forms"
+    ],
+    "predictions": [],
+    "error": "AI provider is temporarily unavailable.",
+    "coveredObjectives": [],
+    "supportedPredictions": [],
+    "note": ""
+  },
+  {
+    "label": "Menu site",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Restaurant-menu-website_~022092736674987590783/",
+    "input": "Our Django menu site needs category filters and a contact form. Give staff an admin screen to manage dishes. Include setup instructions with the project. We do not want external APIs.",
+    "expected": [
+      "category filters",
+      "contact form",
+      "menu administration",
+      "setup instructions"
+    ],
+    "predictions": [],
+    "error": "AI provider is temporarily unavailable.",
+    "coveredObjectives": [],
+    "supportedPredictions": [],
+    "note": ""
+  },
+  {
+    "label": "Logo handoff",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Refine-Existing-Logo-Design-Print-Ready-Packaging_~022127502163974225325/",
+    "input": "Please refine our logo and supply an editable Illustrator file. We also need a vector PDF for the manufacturer, an SVG version and a transparent PNG.",
+    "expected": [
+      "refined logo",
+      "editable AI",
+      "vector PDF",
+      "SVG",
+      "transparent PNG"
+    ],
+    "predictions": [],
+    "error": "AI provider is temporarily unavailable.",
+    "coveredObjectives": [],
+    "supportedPredictions": [],
+    "note": ""
+  },
+  {
+    "label": "Can artwork",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Finalize-Packaging-Design-Print-Ready_~022125378805679026370/",
+    "input": "Recreate our logo as a vector and supply the fruit artwork at print resolution. Rebuild four can designs on the manufacturer's dielines and provide the editable sources.",
+    "expected": [
+      "vector logo",
+      "print-resolution fruit artwork",
+      "four designs on dielines",
+      "editable sources"
+    ],
+    "predictions": [
+      {
+        "statement": "Recreate logo as a vector",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Rebuild can designs on the manufacturer's dielines",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Provide the editable sources",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "coveredObjectives": [
+      1,
+      4
+    ],
+    "supportedPredictions": [
+      1,
+      2,
+      3
+    ],
+    "note": "Fruit art was missed and the can count was lost."
+  },
+  {
+    "label": "Pouch artwork",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Print-Ready-Pouch-Packaging-Files-Logo-Vectorization-Mockups_~022129021801747384374/",
+    "input": "We already have the designs. Prepare two pouch layouts on our printer's dielines with bleed. Convert the artwork to CMYK and outline the fonts.",
+    "expected": [
+      "two layouts on dielines with bleed",
+      "CMYK artwork",
+      "outlined fonts"
+    ],
+    "predictions": [
+      {
+        "statement": "Prepare two pouch layouts",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Layouts must use printer's dielines with bleed",
+        "actor": "unspecified",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Convert the artwork to CMYK",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      },
+      {
+        "statement": "Outline the fonts",
+        "actor": "builder",
+        "verification": "exact_and_supported"
+      }
+    ],
+    "model": "gemini-3.5-flash-lite",
+    "coveredObjectives": [
+      1,
+      2,
+      3
+    ],
+    "supportedPredictions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "note": "Two output claims jointly cover the first objective."
+  }
+]

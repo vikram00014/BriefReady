@@ -3,7 +3,7 @@ import type { AIProvider } from "@/lib/ai/gemini";
 import { isExcessivelyRepetitive, runAnalyzePipeline, runClarifyPipeline } from "@/lib/ai/pipeline";
 import { SCHEMA_VERSION } from "@/lib/schemas/briefready";
 
-function createMockProvider(opts?: { verifierAvailable?: boolean }): AIProvider {
+function createMockProvider(opts?: { verifierAvailable?: boolean; answerChoice?: "contradicts" | "insufficient" | "supports" }): AIProvider {
   return {
     async extractStructured({ schema, userPrompt }) {
       if (userPrompt.includes("<FOLLOWUP_MESSAGE>")) {
@@ -129,7 +129,7 @@ function createMockProvider(opts?: { verifierAvailable?: boolean }): AIProvider 
       > = {};
       for (const q of questions) {
         verdicts[q.id] = {
-          choice: "supports",
+          choice: q.issueQuestion ? opts?.answerChoice ?? "supports" : "supports",
           confidence: 0.99,
           probabilities: { supports: 0.99, contradicts: 0.005, insufficient: 0.005 },
         };
@@ -178,6 +178,7 @@ describe("Requirement Compiler integration pipeline (mocked provider)", () => {
     );
     expect(res.revision.metadata?.mode).toBe("ai_unverified");
     expect(res.revision.claims[0]?.verificationState).toBe("verifier_unavailable");
+    expect(res.revision.claims[0]?.status).toBe("unclear");
   });
 
   it("runs Clarification Loop & Scope Guardian change detection cleanly", async () => {
@@ -208,7 +209,17 @@ describe("Requirement Compiler integration pipeline (mocked provider)", () => {
 
     expect(proposal.resolvedIssueIds).toContain("ISS-001");
     expect(proposal.scopeAlert?.severity).toBe("major_expansion");
-    expect(proposal.scopeAlert?.addedItems).toContain("Admin panel");
+    expect(proposal.scopeAlert?.addedItems).not.toContain("Admin panel");
+  });
+
+  it.each(["Not sure yet.", "The postcards are teal.", "Possibly the home page."])("keeps the question open for %s", async reply => {
+    const proposal = await runClarifyPipeline({
+      schemaVersion: SCHEMA_VERSION, operationId: "reply-check", baseRevisionId: "rev-1",
+      mode: "answer", author: "client_clarification", targetIssueId: "ISS-001", sourceId: "reply",
+      redactedClarificationText: reply, category: "website", existingClaims: [],
+      openIssues: [{id: "ISS-001", kind: "missing_decision", category: "page_scope", title: "Pages", question: "Which four pages?"}]
+    }, createMockProvider({answerChoice: "insufficient"}));
+    expect(proposal.resolvedIssueIds).toEqual([]);
   });
 
   it("rejects excessively repetitive spam input before API dispatch", () => {

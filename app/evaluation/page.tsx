@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import rawBenchmarkData from "@/lib/benchmark/round2-results.json";
+import publicCases from "@/lib/benchmark/public-briefs-results.json";
 
 interface BenchmarkCaseResult {
   id: string;
@@ -79,6 +80,7 @@ export default function EvaluationPage() {
         <h1 className="font-display m-0 text-3xl font-semibold text-[var(--forest)] sm:text-4xl">
           How reliable is BriefReady?
         </h1>
+        {process.env.VERCEL_GIT_COMMIT_SHA && <p>Deployed commit <code>{process.env.VERCEL_GIT_COMMIT_SHA}</code></p>}
         <p className="max-w-2xl text-sm text-[var(--muted)]">
           Rather than taking AI summaries at face value, we test BriefReady on tricky synthetic project requests —
           measuring both objective recall and over-commitment traps — and compare it directly against a plain AI prompt
@@ -283,6 +285,21 @@ export default function EvaluationPage() {
         </div>
       </details>
 
+      <section className="card-surface space-y-3 p-5">
+        <h2 className="text-lg font-semibold">Ten public freelance briefs</h2>
+        <p>On 11 December 2026 we ran the AI pipeline once on each of ten short, anonymized adaptations of public job posts. Expected deliverables were recorded before inference. Five runs returned claims, four reported provider unavailability and one timed out.</p>
+        <p><strong>Precision 85% (17/20).</strong> We counted a confirmed mandatory statement as correct when its scope and assigned owner were supported. <strong>Overall recall 38% (14/37).</strong> Successful-review recall was <strong>82% (14/17)</strong>. A requirement counted only when the output preserved its material details and ownership. Failed requests contributed zero recovered requirements. The local fallback was evaluated separately.</p>
+        <p>The inputs came from outside the development suite. An AI reviewer prepared the adaptations and checked the outputs against the recorded objectives. Independent human scoring remains pending.</p>
+        <details>
+          <summary className="cursor-pointer font-semibold">Sources and per-case results</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {publicCases.map(c => <li key={c.source}><a href={c.source} className="underline">{c.label}</a>
+              {" · "}{c.coveredObjectives.length}/{c.expected.length} objectives covered
+              {c.error ? " · provider failure" : ` · ${c.supportedPredictions.length}/${c.predictions.length} claims supported`}
+            </li>)}
+          </ul>
+        </details>
+      </section>
       <div>
         <Link
           href="/"

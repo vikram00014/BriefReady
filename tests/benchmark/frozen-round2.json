@@ -1,0 +1,64 @@
+[
+  {
+    "label": "Website",
+    "input": "Build a museum website with a map and a ticket link. We already own the domain. No ticket checkout.",
+    "expected": [
+      "museum website",
+      "map",
+      "ticket link"
+    ]
+  },
+  {
+    "label": "Ecommerce",
+    "input": "हमारी दुकान के लिए 12 products का catalog बनाओ। Online payment अभी नहीं चाहिए। Budget ₹35,000 से ज़्यादा नहीं।",
+    "expected": [
+      "12-product catalogue",
+      "budget maximum INR 35000",
+      "exclude online payment"
+    ]
+  },
+  {
+    "label": "Mobile",
+    "input": "Build an Android check-in app. Add iOS only if the grant clears. The venue supplies QR codes.",
+    "expected": [
+      "Android check-in app",
+      "venue supplies QR codes"
+    ]
+  },
+  {
+    "label": "Design",
+    "input": "Design two postcards and a print-ready envelope. Our existing logo must be used.",
+    "expected": [
+      "two postcards",
+      "print-ready envelope",
+      "reuse existing logo"
+    ]
+  },
+  {
+    "label": "Software",
+    "input": "Export attendance as CSV every Friday. The school sends the roster. Maybe add reminders later.",
+    "expected": [
+      "weekly Friday CSV attendance export",
+      "school supplies roster"
+    ]
+  },
+  {
+    "label": "Video",
+    "input": "Edit three interviews into one 90-second trailer. Include English captions. Deliver next Wednesday.",
+    "expected": [
+      "one 90-second trailer from three interviews",
+      "English captions",
+      "delivery next Wednesday"
+    ]
+  },
+  {
+    "label": "Mixed",
+    "input": "Website ka booking form banao aur ek poster design karo. Printer handles printing. Budget max ₹18,000.",
+    "expected": [
+      "website booking form",
+      "one poster design",
+      "printer handles printing",
+      "budget maximum INR 18000"
+    ]
+  }
+]

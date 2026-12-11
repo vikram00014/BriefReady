@@ -133,12 +133,12 @@ export function BriefEditorPanel({
             <textarea
               id="brief-overview-input"
               rows={2}
-              value={revision.projectSummary}
+              value={brief.overview}
               onChange={(e) => onUpdateSummary(e.target.value)}
               className="no-print w-full rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)] p-3 text-sm text-[var(--ink)]"
             />
             <p className="hidden whitespace-pre-wrap text-sm text-[var(--ink)] print:block">
-              {revision.projectSummary || "To be confirmed"}
+              {brief.overview || "To be confirmed"}
             </p>
           </div>
 

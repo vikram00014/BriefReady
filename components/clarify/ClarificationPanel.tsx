@@ -18,6 +18,17 @@ import type { ClarifyProposalResult } from "@/lib/ai/pipeline";
 import { buildClientQuestionsMessage } from "@/lib/analysis/composer";
 import type { ProjectRevision, RedactionSegment, ScopeIssue, SourceRecord } from "@/lib/schemas/briefready";
 import { createId } from "@/lib/utils";
+import { autoRedact } from "@/lib/privacy/redactor";
+
+function clarificationContext(revision: ProjectRevision) {
+  const mask = (text: string) => autoRedact(text).redactedText;
+  return {
+    existingClaims: revision.claims.map(({ id, type, actor, statement, status, modality }) =>
+      ({ id, type, actor, statement: mask(statement), status, modality })),
+    openIssues: revision.issues.filter(i => i.state === "open").map(({ id, kind, category, title, question }) =>
+      ({ id, kind, category: mask(category), title: mask(title), question: mask(question) })),
+  };
+}
 
 interface ClarificationPanelProps {
   revision: ProjectRevision;
@@ -26,6 +37,7 @@ interface ClarificationPanelProps {
   onApplyManual: (params: {
     issueId: string;
     answerText: string;
+    confirmedAnswer?: boolean;
     author: "client_clarification" | "user_decision";
   }) => void;
   onMarkNotApplicable: (issueId: string, reason: string) => void;
@@ -56,11 +68,14 @@ export function ClarificationPanel({
   const [followUpText, setFollowUpText] = useState("");
   const [scopeLoading, setScopeLoading] = useState(false);
   const [pendingPrivacyRequest, setPendingPrivacyRequest] = useState<{
+    context: ReturnType<typeof clarificationContext>;
     mode: "answer" | "scope_check";
     text: string;
     issueId?: string;
     authorType: "client_clarification" | "user_decision";
   } | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { activeRequest.current?.abort(); activeRequest.current = null; }, [revision.revisionId]);
   const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -110,11 +125,12 @@ export function ClarificationPanel({
     const trimmed = params.text.trim();
     if (!trimmed) return;
     setErrorMsg(null);
-    setPendingPrivacyRequest({ ...params, text: trimmed });
+    setPendingPrivacyRequest({ ...params, text: trimmed, context: clarificationContext(revision) });
   };
 
   const runServerClarify = async (
     params: {
+      context: ReturnType<typeof clarificationContext>;
       mode: "answer" | "scope_check";
       issueId?: string;
       authorType: "client_clarification" | "user_decision";
@@ -123,8 +139,12 @@ export function ClarificationPanel({
       originalText: string;
       redactedText: string;
       segments: RedactionSegment[];
+      includeContext: boolean;
     }
   ) => {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setPendingPrivacyRequest(null);
     if (params.mode === "scope_check") setScopeLoading(true);
     else setLoading(true);
@@ -137,6 +157,7 @@ export function ClarificationPanel({
     try {
       const resp = await fetch("/api/clarify", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           schemaVersion: "1.0.0",
@@ -148,25 +169,12 @@ export function ClarificationPanel({
           sourceId,
           redactedClarificationText: approved.redactedText,
           category: revision.categoryOverride ?? revision.category,
-          existingClaims: revision.claims.map((c) => ({
-            id: c.id,
-            type: c.type,
-            actor: c.actor,
-            statement: c.statement,
-            status: c.status,
-            modality: c.modality,
-          })),
-          openIssues: openIssues.map((i) => ({
-            id: i.id,
-            kind: i.kind,
-            category: i.category,
-            title: i.title,
-            question: i.question,
-          })),
+          ...(approved.includeContext ? params.context : { existingClaims: [], openIssues: [] }),
         }),
       });
 
       const rawBody = await resp.text();
+      if (controller.signal.aborted) return;
       let data: { ok?: boolean; message?: string; proposal?: ClarifyProposalResult } = {};
       try {
         data = JSON.parse(rawBody) as typeof data;
@@ -182,6 +190,10 @@ export function ClarificationPanel({
         return;
       }
 
+      if (data.proposal.operationId !== operationId || data.proposal.baseRevisionId !== revision.revisionId) {
+        setErrorMsg("This update belongs to an earlier review. Please check it again.");
+        return;
+      }
       const targetTitle = openIssues.find((i) => i.id === params.issueId)?.title;
       const newSource: SourceRecord = {
         id: sourceId,
@@ -202,15 +214,23 @@ export function ClarificationPanel({
 
       setPendingPreview({ proposal: data.proposal, newSource });
     } catch {
-      setErrorMsg("Network error. Click 'Save directly' below so your answer isn't lost.");
+      if (!controller.signal.aborted) setErrorMsg("Network error. Click 'Save directly' below so your answer isn't lost.");
     } finally {
-      setLoading(false);
-      setScopeLoading(false);
+      if (!activeRequest.current || activeRequest.current === controller) {
+        activeRequest.current = null;
+        setLoading(false);
+        setScopeLoading(false);
+      }
     }
   };
 
   const commitPreview = () => {
     if (!pendingPreview) return;
+    if (pendingPreview.proposal.baseRevisionId !== revision.revisionId) {
+      setPendingPreview(null);
+      setErrorMsg("The brief changed. Preview your answer again.");
+      return;
+    }
     onApplyProposal(pendingPreview.proposal, pendingPreview.newSource);
     setPendingPreview(null);
     setAnsweringIssueId(null);
@@ -393,7 +413,7 @@ export function ClarificationPanel({
                     }}
                     className="pressable inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-50"
                   >
-                    Save directly
+                    Save as an unconfirmed note
                   </button>
                 </div>
               </div>
@@ -406,10 +426,12 @@ export function ClarificationPanel({
 
   return (
     <div className="space-y-6">
+      {(loading || scopeLoading) && <button type="button" onClick={() => activeRequest.current?.abort()}>Cancel check</button>}
       <PrivacyShieldDialog
         open={pendingPrivacyRequest !== null}
         originalText={pendingPrivacyRequest?.text ?? ""}
         title="Review clarification text before AI check"
+        contextPreview={pendingPrivacyRequest ? JSON.stringify(pendingPrivacyRequest.context, null, 2) : undefined}
         manualLabel="Save directly without AI"
         showManualButton={Boolean(pendingPrivacyRequest?.issueId)}
         onCancel={() => setPendingPrivacyRequest(null)}

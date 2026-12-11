@@ -8,6 +8,7 @@ import {
   type AIProvider,
   type DecisionQuestion,
   OPERATION_DEADLINE_MS,
+  ProviderError,
   defaultGeminiProvider,
 } from "@/lib/ai/gemini";
 import {
@@ -58,7 +59,8 @@ export interface AnalyzePipelineResult {
 export async function runAnalyzePipeline(
   input: AnalyzeRequest,
   requestId: string,
-  provider: AIProvider = defaultGeminiProvider
+  provider: AIProvider = defaultGeminiProvider,
+  signal?: AbortSignal
 ): Promise<AnalyzePipelineResult> {
   const startedAt = Date.now();
   const deadlineMs = startedAt + OPERATION_DEADLINE_MS;
@@ -69,7 +71,8 @@ export async function runAnalyzePipeline(
     schema: ExtractionOutputSchema,
     systemPrompt: buildExtractionSystemPrompt(),
     userPrompt: buildExtractionUserPrompt(input.redactedText, input.categoryOverride),
-    deadlineMs,
+    signal,
+    deadlineMs: deadlineMs - 5_000,
   });
 
   const out = extracted.data;
@@ -85,6 +88,7 @@ export async function runAnalyzePipeline(
   out.claims.forEach((cand, idx) => {
     const claimId = `REQ-${String(idx + 1).padStart(3, "0")}`;
     const evidenceId = `EV-${String(idx + 1).padStart(3, "0")}`;
+    if (localKeyToClaimId.has(cand.localKey)) throw new ProviderError("MALFORMED_OUTPUT", "Duplicate requirement key.");
     localKeyToClaimId.set(cand.localKey, claimId);
 
     const spanLookup = locateExactEvidence(input.redactedText, cand.exactQuote);
@@ -126,7 +130,7 @@ export async function runAnalyzePipeline(
       status: det.status,
       modality: det.modality,
       constraints:
-        det.comparator || cand.numericValue || cand.unit || cand.currency || cand.excludedSubject
+        det.comparator || cand.numericValue != null || cand.unit || cand.currency || cand.excludedSubject
           ? {
               comparator: det.comparator,
               value: cand.numericValue ?? undefined,
@@ -151,6 +155,7 @@ export async function runAnalyzePipeline(
       semanticQuestions.push({
         id: claimId,
         statement: claim.statement,
+        fields: { actor: claim.actor, type: claim.type, modality: claim.modality, constraints: claim.constraints },
         quote: evidence[evidenceId]!.quote,
       });
     }
@@ -159,6 +164,7 @@ export async function runAnalyzePipeline(
   // Stage E: Batched Semantic Verification (Gemini Decision 1, 0 output tokens)
   const verification = await provider.verifyClaimsBatch({
     sourceText: input.redactedText,
+    signal,
     questions: semanticQuestions,
     deadlineMs,
   });
@@ -189,8 +195,8 @@ export async function runAnalyzePipeline(
   }));
 
   for (const conflict of mappedContradictions) {
-    if (conflict.claimIdA && conflict.claimIdB) {
-      claims = claims.map((cl) => {
+    if (!conflict.claimIdA || !conflict.claimIdB || conflict.claimIdA === conflict.claimIdB) throw new ProviderError("MALFORMED_OUTPUT", "Invalid conflict reference.");
+    claims = claims.map((cl) => {
         if (cl.id === conflict.claimIdA) {
           return {
             ...cl,
@@ -215,7 +221,6 @@ export async function runAnalyzePipeline(
         }
         return cl;
       });
-    }
   }
 
   // Stage F–I: ScopeGap Intelligence + Domain Profiles + Explainable Ranking
@@ -234,8 +239,8 @@ export async function runAnalyzePipeline(
     projectId: createId("proj"),
     revisionId: "rev-1",
     parentRevisionId: null,
-    projectTitle: out.projectTitle,
-    projectSummary: out.projectSummary,
+    projectTitle: `${effectiveCategory.replaceAll("_", " ")} project`,
+    projectSummary: claims.filter(c => c.status === "confirmed" && c.modality === "mandatory" && c.type === "objective").map(c => c.statement).join(". "),
     category: inferredCategory,
     categoryOverride: input.categoryOverride,
     sources: [
@@ -267,7 +272,8 @@ export async function runAnalyzePipeline(
       latencyMs: Date.now() - startedAt,
       attempts: extracted.attempts + (semanticQuestions.length > 0 ? 1 : 0),
       warnings: Array.from(new Set(warnings)),
-      mode: verification.available ? "ai_verified" : "ai_unverified",
+      mode: !semanticQuestions.length || !verification.available ? "ai_unverified" :
+        semanticQuestions.every(q => verification.verdicts[q.id]) ? "ai_verified" : "ai_partial",
     },
   };
 
@@ -296,7 +302,8 @@ export interface ClarifyProposalResult {
  */
 export async function runClarifyPipeline(
   input: ClarifyRequest,
-  provider: AIProvider = defaultGeminiProvider
+  provider: AIProvider = defaultGeminiProvider,
+  signal?: AbortSignal
 ): Promise<ClarifyProposalResult> {
   const startedAt = Date.now();
   const deadlineMs = startedAt + OPERATION_DEADLINE_MS;
@@ -314,7 +321,8 @@ export async function runClarifyPipeline(
       existingClaims: input.existingClaims,
       openIssues: input.openIssues,
     }),
-    deadlineMs,
+    signal,
+    deadlineMs: deadlineMs - 5_000,
   });
 
   const out = extracted.data;
@@ -323,10 +331,10 @@ export async function runClarifyPipeline(
   const semanticQuestions: DecisionQuestion[] = [];
   const keyToClaimId = new Map<string, string>();
 
-  const baseIdx = input.existingClaims.length + 1;
-  out.newOrUpdatedClaims.forEach((cand, idx) => {
-    const claimId = `REQ-${String(baseIdx + idx).padStart(3, "0")}`;
+  out.newOrUpdatedClaims.forEach((cand) => {
+    const claimId = createId("REQ");
     const evidenceId = `EV-${createId("clr")}`;
+    if (keyToClaimId.has(cand.localKey)) throw new ProviderError("MALFORMED_OUTPUT", "Duplicate clarification key.");
     keyToClaimId.set(cand.localKey, claimId);
 
     const spanLookup = locateExactEvidence(input.redactedClarificationText, cand.exactQuote);
@@ -370,7 +378,7 @@ export async function runClarifyPipeline(
       status: finalStatus,
       modality: det.modality,
       constraints:
-        det.comparator || cand.numericValue || cand.unit || cand.currency || cand.excludedSubject
+        det.comparator || cand.numericValue != null || cand.unit || cand.currency || cand.excludedSubject
           ? {
               comparator: det.comparator,
               value: cand.numericValue ?? undefined,
@@ -383,9 +391,7 @@ export async function runClarifyPipeline(
       provenance: input.author,
       verificationState:
         input.author === "user_decision" ? "manually_attested" : det.verificationState,
-      relations: input.targetIssueId
-        ? [{ type: "clarifies", targetId: input.targetIssueId, reason: "Directly answers open decision" }]
-        : [],
+      relations: [],
       ambiguityReason:
         input.author === "user_decision"
           ? "Proposed by you — awaiting explicit client confirmation."
@@ -405,13 +411,20 @@ export async function runClarifyPipeline(
       semanticQuestions.push({
         id: claimId,
         statement: claim.statement,
+        fields: { actor: claim.actor, type: claim.type, modality: claim.modality, constraints: claim.constraints },
         quote: addedEvidence[evidenceId]!.quote,
       });
     }
   });
 
+  const candidateIssues = input.author === "client_clarification" ? input.openIssues.filter(issue =>
+    out.resolvedIssueIds.includes(issue.id) && (!input.targetIssueId || issue.id === input.targetIssueId)) : [];
+  candidateIssues.forEach((issue, index) => semanticQuestions.push({
+    id: `answer_${index}`, statement: issue.question, issueQuestion: issue.question, quote: input.redactedClarificationText
+  }));
   const verification = await provider.verifyClaimsBatch({
     sourceText: input.redactedClarificationText,
+    signal,
     questions: semanticQuestions,
     deadlineMs,
   });
@@ -436,6 +449,8 @@ export async function runClarifyPipeline(
   const newIssues: ScopeIssue[] = [];
 
   for (const conflict of out.contradictionsWithExisting) {
+    if (!input.existingClaims.some(c => c.id === conflict.existingClaimId) || !keyToClaimId.has(conflict.newClaimKey))
+      throw new ProviderError("MALFORMED_OUTPUT", "Invalid clarification conflict reference.");
     contradictedClaimIds.push(conflict.existingClaimId);
     const newId = keyToClaimId.get(conflict.newClaimKey);
     newIssues.push({
@@ -455,41 +470,33 @@ export async function runClarifyPipeline(
     });
   }
 
+  const conflictedIds = new Set(newIssues.flatMap(issue => issue.participatingClaimIds));
+  for (const claim of addedClaims) {
+    if (conflictedIds.has(claim.id)) {
+      claim.status = "unclear";
+      claim.verificationState = "contradicted";
+    }
+  }
+  const checked = addedClaims.filter(c => c.status === "confirmed" && c.verificationState === "exact_and_supported");
+  const resolvedIssueIds = newIssues.length || !verification.available ? [] : candidateIssues
+    .filter((_, index) => verification.verdicts[`answer_${index}`]?.choice === "supports")
+    .map(issue => issue.id);
+  const summary = `${addedClaims.length} requirements reviewed. ${resolvedIssueIds.length} decisions settled.`;
   let scopeAlert: ScopeGuardianAlert | null = null;
-  if (out.scopeExpansion.detected && out.scopeExpansion.severity !== "none") {
+  if (out.scopeExpansion.detected && out.scopeExpansion.severity !== "none" && (checked.length || newIssues.length)) {
     scopeAlert = {
-      id: createId("guard"),
-      sourceId: input.sourceId,
-      detectedAt: new Date().toISOString(),
-      severity: out.scopeExpansion.severity,
-      summary: out.summary,
-      addedItems: out.scopeExpansion.addedItems,
-      conflictingItems: out.contradictionsWithExisting.map((c) => c.explanation),
-      affectedAreas:
-        out.scopeExpansion.affectedAreas.length > 0
-          ? out.scopeExpansion.affectedAreas
-          : ["Development effort", "Project budget", "Delivery timeline"],
-      suggestedClientReply:
-        out.scopeExpansion.suggestedClientReply ||
-        "Thanks for sharing these additional details! Because these items extend our original scope, I will review the extra effort and share an updated timeline and quotation before we proceed.",
+      id: createId("guard"), sourceId: input.sourceId, detectedAt: new Date().toISOString(),
+      severity: out.scopeExpansion.severity, summary: "Review this follow-up against the agreed scope.",
+      addedItems: checked.filter(c => c.modality === "mandatory").map(c => c.statement),
+      conflictingItems: addedClaims.filter(c => conflictedIds.has(c.id)).map(c => c.statement),
+      affectedAreas: [], suggestedClientReply: "Thanks for the update. Let’s confirm which items belong in the agreed scope before revising the estimate."
     };
   }
-
-  // Only resolve open issues when the client confirmed them (user decisions keep client obligations open)
-  const resolvedIssueIds =
-    input.author === "client_clarification"
-      ? Array.from(
-          new Set([
-            ...out.resolvedIssueIds,
-            ...(input.targetIssueId && input.mode === "answer" ? [input.targetIssueId] : []),
-          ])
-        )
-      : [];
 
   return {
     operationId: input.operationId,
     baseRevisionId: input.baseRevisionId,
-    summary: out.summary,
+    summary,
     resolvedIssueIds,
     addedClaims,
     addedEvidence,

@@ -73,6 +73,10 @@ export function detectSensitiveSpans(text: string): RawDetection[] {
     if (item.start >= cursor) {
       nonOverlapping.push(item);
       cursor = item.end;
+    } else if (item.end > cursor) {
+      const prior = nonOverlapping[nonOverlapping.length - 1]!;
+      prior.end = cursor = item.end;
+      prior.value = text.slice(prior.start, cursor);
     }
   }
   return nonOverlapping;
@@ -100,8 +104,10 @@ export function buildRedaction(
   let lastEnd = 0;
   for (const s of sorted) {
     if (s.start >= lastEnd) {
-      clean.push(s);
+      clean.push({ ...s });
       lastEnd = s.end;
+    } else if (s.end > lastEnd) {
+      clean[clean.length - 1]!.end = lastEnd = s.end;
     }
   }
 

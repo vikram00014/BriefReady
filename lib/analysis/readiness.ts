@@ -1,3 +1,4 @@
+import { isConfirmed } from "./composer";
 import type { ProjectRevision } from "@/lib/schemas/briefready";
 
 export interface ReadinessCategoryStatus {
@@ -84,7 +85,7 @@ const CATEGORY_DEFS: Array<{
  * Never derives readiness from subjective LLM confidence, and never hides critical blockers.
  */
 export function computeReadiness(revision: ProjectRevision): ReadinessSummary {
-  const confirmedCount = revision.claims.filter((c) => c.status === "confirmed").length;
+  const confirmedCount = revision.claims.filter(isConfirmed).length;
   const unclearCount = revision.claims.filter((c) => c.status === "unclear").length;
   const openIssues = revision.issues.filter((i) => i.state === "open");
   const missingCount = openIssues.filter((i) => i.kind === "missing_decision").length;
@@ -133,19 +134,10 @@ export function computeReadiness(revision: ProjectRevision): ReadinessSummary {
     );
 
     const hasConfirmedClaim = revision.claims.some(
-      (c) => c.status === "confirmed" && def.claimTypes.includes(c.type)
+      (c) => isConfirmed(c) && c.modality === "mandatory" && def.claimTypes.includes(c.type)
     );
 
-    const hasResolvedIssue = revision.issues.some(
-      (i) => i.state === "resolved" && def.issueKeys.includes(i.category)
-    );
-
-    // Objective can also be satisfied if a clear projectSummary & at least one confirmed deliverable exist
-    const objectiveSatisfied =
-      def.id === "objective" &&
-      (hasConfirmedClaim || (revision.projectSummary.trim().length > 10 && confirmedCount > 0));
-
-    const resolved = !hasOpenIssue && (hasConfirmedClaim || hasResolvedIssue || objectiveSatisfied);
+    const resolved = !hasOpenIssue && hasConfirmedClaim;
 
     let reason = "Confirmed";
     if (hasOpenIssue) {
@@ -171,7 +163,8 @@ export function computeReadiness(revision: ProjectRevision): ReadinessSummary {
   let statusLabel: ReadinessSummary["statusLabel"] = "Clarification required";
   if (contradictionCount > 0) {
     statusLabel = "Blocked by conflict";
-  } else if (criticalBlockers.length === 0 && resolvedCount === categories.length) {
+  } else if (criticalBlockers.length === 0 && openIssues.length === 0 &&
+    revision.claims.every(c => c.modality !== "mandatory" || isConfirmed(c)) && resolvedCount === categories.length) {
     statusLabel = "Ready for estimate";
   }
 

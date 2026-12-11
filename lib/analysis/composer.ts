@@ -43,16 +43,19 @@ function formatConstraintNote(claim: RequirementClaim): string {
  * Pure deterministic composition from the canonical active ProjectRevision.
  * Never makes an unrestricted LLM rewrite call.
  */
+export function isConfirmed(c: RequirementClaim): boolean {
+  return c.status === "confirmed" && c.provenance !== "user_decision" && c.contradictionIds.length === 0 &&
+    (c.verificationState === "exact_and_supported" || c.verificationState === "manually_attested");
+}
+
 export function composeBrief(revision: ProjectRevision): ComposedBrief {
   const activeCategory = revision.categoryOverride ?? revision.category;
   const categoryLabel = DOMAIN_PROFILES[activeCategory]?.label ?? "Digital Project";
 
-  const confirmed = revision.claims.filter(
-    (c) => c.status === "confirmed" && c.provenance !== "user_decision"
-  );
+  const confirmed = revision.claims.filter(isConfirmed);
   const userDecisions = revision.claims.filter((c) => c.provenance === "user_decision");
 
-  const explicitExclusions = revision.claims.filter((c) => c.modality === "excluded");
+  const explicitExclusions = confirmed.filter((c) => c.modality === "excluded");
   const optionalOrConditional = revision.claims.filter(
     (c) => c.modality === "optional" || c.modality === "conditional"
   );
@@ -61,7 +64,7 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
     (c) =>
       c.modality === "mandatory" &&
       (c.type === "deliverable" || c.type === "objective") &&
-      c.actor !== "client"
+      c.actor !== "client" && c.actor !== "third_party"
   );
 
   const confirmedFunctionality = confirmed.filter(
@@ -72,8 +75,8 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
     (c) => c.modality === "mandatory" && (c.type === "constraint" || c.type === "dependency")
   );
 
-  const timelineClaims = confirmed.filter((c) => c.type === "timeline" && c.modality !== "excluded");
-  const budgetClaims = confirmed.filter((c) => c.type === "budget" && c.modality !== "excluded");
+  const timelineClaims = confirmed.filter((c) => c.type === "timeline" && c.modality === "mandatory");
+  const budgetClaims = confirmed.filter((c) => c.type === "budget" && c.modality === "mandatory");
 
   const timelineText =
     timelineClaims.length > 0
@@ -96,14 +99,14 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
     (c) => c.modality === "mandatory" && (c.actor === "client" || c.actor === "shared")
   );
 
-  const acceptanceCriteria = confirmed.filter((c) => c.type === "acceptance");
+  const acceptanceCriteria = confirmed.filter((c) => c.type === "acceptance" && c.modality === "mandatory");
   const openIssues = revision.issues.filter((i) => i.state === "open");
   const resolvedIssues = revision.issues.filter((i) => i.state === "resolved");
 
   return {
     title: revision.projectTitle,
     categoryLabel,
-    overview: revision.projectSummary,
+    overview: revision.summaryEdited ? revision.projectSummary : confirmed.filter(c => c.modality === "mandatory" && ["objective", "deliverable"].includes(c.type)).slice(0, 3).map(c => c.statement).join(". "),
     confirmedDeliverables,
     confirmedFunctionality,
     confirmedConstraints,

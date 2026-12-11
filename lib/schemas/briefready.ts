@@ -60,7 +60,7 @@ export const ClaimTypeSchema = z.enum([
 ]);
 export type ClaimType = z.infer<typeof ClaimTypeSchema>;
 
-export const ActorSchema = z.enum(["builder", "client", "shared", "unspecified"]);
+export const ActorSchema = z.enum(["builder", "client", "shared", "third_party", "unspecified"]);
 export type Actor = z.infer<typeof ActorSchema>;
 
 export const ConstraintComparatorSchema = z.enum([
@@ -213,7 +213,7 @@ export const AnalysisMetadataSchema = z.object({
   latencyMs: z.number().int().nonnegative(),
   attempts: z.number().int().positive(),
   warnings: z.array(z.string()).default([]),
-  mode: z.enum(["ai_verified", "ai_unverified", "manual"]),
+  mode: z.enum(["ai_verified", "ai_partial", "ai_unverified", "manual"]),
 });
 export type AnalysisMetadata = z.infer<typeof AnalysisMetadataSchema>;
 
@@ -223,6 +223,7 @@ export const ProjectRevisionSchema = z.object({
   revisionId: z.string(),
   parentRevisionId: z.string().nullable(),
   projectTitle: z.string(),
+  summaryEdited: z.boolean().optional(),
   projectSummary: z.string(),
   category: ProjectCategorySchema,
   categoryOverride: ProjectCategorySchema.optional(),
@@ -243,10 +244,10 @@ export type ProjectRevision = z.infer<typeof ProjectRevisionSchema>;
 // LLM Structured Output Schemas (passed to Gemini via z.toJSONSchema)
 // ============================================================================
 
-export const ExtractedClaimCandidateSchema = z.object({
+export const ExtractedClaimCandidateSchema = z.strictObject({
   localKey: z.string().min(1).max(32).describe("Short unique key like C1, C2"),
   type: ClaimTypeSchema.describe("Requirement category"),
-  actor: ActorSchema.describe("Who is responsible: builder, client, shared, or unspecified"),
+  actor: ActorSchema.describe("Who is responsible: builder, client, shared, third_party, or unspecified"),
   statement: z
     .string()
     .min(2)
@@ -277,14 +278,14 @@ export const ExtractedClaimCandidateSchema = z.object({
     .describe("Why this wording is ambiguous or needs clarification, else null"),
 });
 
-export const ExtractedContradictionSchema = z.object({
+export const ExtractedContradictionSchema = z.strictObject({
   claimKeyA: z.string().min(1).max(32),
   claimKeyB: z.string().min(1).max(32),
   explanation: z.string().min(5).max(300),
   suggestedQuestion: z.string().min(5).max(240),
 });
 
-export const ExtractedGapSchema = z.object({
+export const ExtractedGapSchema = z.strictObject({
   category: z.string().min(1).max(60).describe("e.g., page_scope, budget, timeline, content_ownership, payment_provider, acceptance_criteria"),
   title: z.string().min(2).max(140),
   rationale: z.string().min(5).max(280),
@@ -299,7 +300,7 @@ export const ExtractedGapSchema = z.object({
   impactsAcceptance: z.boolean(),
 });
 
-export const ExtractionOutputSchema = z.object({
+export const ExtractionOutputSchema = z.strictObject({
   projectTitle: z.string().min(2).max(120).describe("Short neutral editable project title"),
   inferredCategory: ProjectCategorySchema,
   projectSummary: z.string().min(5).max(320).describe("1-2 sentence neutral summary strictly from stated facts"),
@@ -309,13 +310,13 @@ export const ExtractionOutputSchema = z.object({
 });
 export type ExtractionOutput = z.infer<typeof ExtractionOutputSchema>;
 
-export const ClarificationExtractionSchema = z.object({
+export const ClarificationExtractionSchema = z.strictObject({
   summary: z.string().min(3).max(260),
   resolvedIssueIds: z.array(z.string()).max(10),
   newOrUpdatedClaims: z.array(ExtractedClaimCandidateSchema).max(15),
   contradictionsWithExisting: z
     .array(
-      z.object({
+      z.strictObject({
         existingClaimId: z.string(),
         newClaimKey: z.string(),
         explanation: z.string().max(260),
@@ -323,7 +324,7 @@ export const ClarificationExtractionSchema = z.object({
       })
     )
     .max(8),
-  scopeExpansion: z.object({
+  scopeExpansion: z.strictObject({
     detected: z.boolean(),
     severity: z.enum(["none", "minor_clarification", "conflict", "major_expansion"]),
     addedItems: z.array(z.string().max(160)).max(10),

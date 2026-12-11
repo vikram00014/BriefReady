@@ -1,0 +1,109 @@
+[
+  {
+    "label": "Software demo",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Demo-Video-Editor-Sec-App-Walkthrough_~022129909691051763980/",
+    "input": "We need an editor for a software walkthrough. Please export a vertical version and a landscape version. Put a demo-booking invitation on the closing frame.",
+    "expected": [
+      "vertical export",
+      "landscape export",
+      "closing invitation"
+    ]
+  },
+  {
+    "label": "Shopify pages",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Shopify-Developer-Needed-Code-Product-and-Advertorial-Pages_~022100297933018969782/",
+    "input": "Our store needs two templates in its current Shopify theme: a product page and an advertorial. Staff should be able to edit the page sections. Please include instructions for making updates.",
+    "expected": [
+      "product template",
+      "advertorial template",
+      "editable sections",
+      "handoff instructions"
+    ]
+  },
+  {
+    "label": "Screen recording",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Product-Demo-Video-Editor-Turn-Raw-Screen-Recordings-Into-Polished-Min-Walkthrough_~022106733588039285755/",
+    "input": "Please edit our software footage into a web demo. Match the narration to the screen actions and mask the private fields we point out. We already have a script.",
+    "expected": [
+      "edited web demo",
+      "synchronized narration",
+      "masked fields"
+    ]
+  },
+  {
+    "label": "Education video",
+    "source": "https://www.upwork.com/freelance-jobs/apply/B2B-product-demo-video-for-edtech-app_~022120548193234316959/",
+    "input": "Our education product needs a landscape demo. Supply burned-in captions, a separate SRT and the editable project. We might use an on-camera presenter.",
+    "expected": [
+      "landscape demo",
+      "burned-in captions",
+      "SRT",
+      "editable project"
+    ]
+  },
+  {
+    "label": "Mobile design",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Designer-for-Mental-Wellness-Mobile-App-Figma-iOS-and-Android_~022124230294390055125/",
+    "input": "For our wellbeing app please map the user flows, build a clickable Figma prototype and hand over a reusable component library. The team also needs developer handoff notes.",
+    "expected": [
+      "user flows",
+      "clickable prototype",
+      "component library",
+      "handoff notes"
+    ]
+  },
+  {
+    "label": "Restaurant site",
+    "source": "https://www.upwork.com/freelance-jobs/apply/WordPress-website-for-restaurant_~022123739074278987406/",
+    "input": "Please finish our five-page WordPress restaurant site using the approved layout. Size and place our photographs, then test the existing contact forms.",
+    "expected": [
+      "finish five pages in approved layout",
+      "size and place photos",
+      "test forms"
+    ]
+  },
+  {
+    "label": "Menu site",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Restaurant-menu-website_~022092736674987590783/",
+    "input": "Our Django menu site needs category filters and a contact form. Give staff an admin screen to manage dishes. Include setup instructions with the project. We do not want external APIs.",
+    "expected": [
+      "category filters",
+      "contact form",
+      "menu administration",
+      "setup instructions"
+    ]
+  },
+  {
+    "label": "Logo handoff",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Refine-Existing-Logo-Design-Print-Ready-Packaging_~022127502163974225325/",
+    "input": "Please refine our logo and supply an editable Illustrator file. We also need a vector PDF for the manufacturer, an SVG version and a transparent PNG.",
+    "expected": [
+      "refined logo",
+      "editable AI",
+      "vector PDF",
+      "SVG",
+      "transparent PNG"
+    ]
+  },
+  {
+    "label": "Can artwork",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Finalize-Packaging-Design-Print-Ready_~022125378805679026370/",
+    "input": "Recreate our logo as a vector and supply the fruit artwork at print resolution. Rebuild four can designs on the manufacturer's dielines and provide the editable sources.",
+    "expected": [
+      "vector logo",
+      "print-resolution fruit artwork",
+      "four designs on dielines",
+      "editable sources"
+    ]
+  },
+  {
+    "label": "Pouch artwork",
+    "source": "https://www.upwork.com/freelance-jobs/apply/Print-Ready-Pouch-Packaging-Files-Logo-Vectorization-Mockups_~022129021801747384374/",
+    "input": "We already have the designs. Prepare two pouch layouts on our printer's dielines with bleed. Convert the artwork to CMYK and outline the fonts.",
+    "expected": [
+      "two layouts on dielines with bleed",
+      "CMYK artwork",
+      "outlined fonts"
+    ]
+  }
+]

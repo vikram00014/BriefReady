@@ -11,21 +11,28 @@ interface PrivacyShieldDialogProps {
   title?: string;
   manualLabel?: string;
   showManualButton?: boolean;
+  contextPreview?: string;
   onCancel: () => void;
   onApprove: (payload: {
     originalText: string;
     redactedText: string;
     segments: RedactionSegment[];
+    includeContext: boolean;
   }) => void;
   onManualReview?: () => void;
 }
 
-export function PrivacyShieldDialog({
+export function PrivacyShieldDialog(props: PrivacyShieldDialogProps) {
+  return props.open ? <PrivacyReview key={props.originalText} {...props} /> : null;
+}
+
+function PrivacyReview({
   open,
   originalText,
   title = "Review sensitive information",
   manualLabel = "Review manually without AI",
   showManualButton = true,
+  contextPreview,
   onCancel,
   onApprove,
   onManualReview,
@@ -37,6 +44,7 @@ export function PrivacyShieldDialog({
   >([]);
   const [editedPreview, setEditedPreview] = useState<string | null>(null);
   const [manualTerm, setManualTerm] = useState("");
+  const [includeContext, setIncludeContext] = useState(true);
 
   const autoSpans = detectSensitiveSpans(originalText);
   const activeResult: RedactionResult = buildRedaction(originalText, [
@@ -44,14 +52,13 @@ export function PrivacyShieldDialog({
     ...customSpans,
   ]);
   const previewText = editedPreview ?? activeResult.redactedText;
+  const editedSensitive = editedPreview !== null && (detectSensitiveSpans(previewText).length > 0 ||
+    activeResult.segments.some(segment => previewText.includes(segment.originalValue)));
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
-      setCustomSpans([]);
-      setEditedPreview(null);
-      setManualTerm("");
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -83,6 +90,7 @@ export function PrivacyShieldDialog({
   return (
     <dialog
       ref={dialogRef}
+      aria-modal="true"
       aria-labelledby={titleId}
       onClose={handleClose}
       className="w-[min(40rem,94vw)] max-h-[90dvh] overflow-hidden"
@@ -187,6 +195,16 @@ export function PrivacyShieldDialog({
               className="w-full rounded-xl border border-[var(--mist)] bg-[var(--surface)] p-3 text-sm leading-relaxed text-[var(--ink)]"
             />
           </div>
+          {editedSensitive && <p role="status">Remove sensitive details from the edited text to continue.</p>}
+          {contextPreview && (
+            <div className="space-y-2 text-sm">
+              <label className="flex gap-2">
+                <input type="checkbox" checked={includeContext} onChange={e => setIncludeContext(e.target.checked)} />
+                Include earlier requirements and questions in this check
+              </label>
+              {includeContext && <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-xs">{contextPreview}</pre>}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mist-soft)] bg-[var(--surface)] px-6 py-3.5">
@@ -216,13 +234,14 @@ export function PrivacyShieldDialog({
             <button
               type="button"
               autoFocus
-              disabled={previewText.trim().length === 0}
+              disabled={editedSensitive || previewText.trim().length === 0}
               onClick={() => {
                 const isCustom = editedPreview !== null;
                 onApprove({
                   originalText,
                   redactedText: previewText,
                   segments: isCustom ? [] : activeResult.segments,
+                  includeContext,
                 });
               }}
               className="pressable inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-[var(--forest)] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#195342] disabled:opacity-50"

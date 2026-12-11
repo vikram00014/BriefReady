@@ -1,5 +1,6 @@
 import type { ClarifyProposalResult } from "@/lib/ai/pipeline";
 import { buildPrioritizedIssues } from "@/lib/analysis/scopeGap";
+import { extractLocalCandidates } from "@/lib/analysis/localReview";
 import { inferCategoryHeuristically } from "@/lib/profiles";
 import { mapRedactedSpanToOriginal } from "@/lib/privacy/redactor";
 import {
@@ -59,7 +60,7 @@ export function hydrateLocalOriginalSource(
         };
         continue;
       }
-    } else if (ev.sourceId === firstSource.id && ev.occurrenceState !== "not_found" && segments.length === 0) {
+    } else if (ev.sourceId === firstSource.id && ev.occurrenceState !== "not_found" && firstSource.redactedText === localOriginalText) {
       mappedEvidence[id] = {
         ...ev,
         representation: "original",
@@ -83,12 +84,13 @@ export function createManualRevision(originalText: string, categoryOverride?: Pr
   const now = new Date().toISOString();
   const sourceId = createId("src");
   const category = categoryOverride ?? inferCategoryHeuristically(originalText);
+  const { claims, evidence } = extractLocalCandidates(originalText, sourceId);
 
   const issues = buildPrioritizedIssues({
     category,
     sourceText: originalText,
-    claims: [],
-    evidence: {},
+    claims,
+    evidence,
     extractedContradictions: [],
     extractedGaps: [],
   });
@@ -99,7 +101,7 @@ export function createManualRevision(originalText: string, categoryOverride?: Pr
     revisionId: "rev-1",
     parentRevisionId: null,
     projectTitle: "Untitled Project Scope (Manual Review)",
-    projectSummary: "Manual review mode active. Add confirmed requirements directly from the original request.",
+    projectSummary: "",
     category,
     categoryOverride,
     sources: [
@@ -114,8 +116,8 @@ export function createManualRevision(originalText: string, categoryOverride?: Pr
         createdAt: now,
       },
     ],
-    evidence: {},
-    claims: [],
+    evidence,
+    claims,
     issues,
     checklistDoneMap: {},
     scopeAlerts: [],
@@ -199,10 +201,12 @@ export function editClaimInRevision(
 
     if (patch.attestManually) {
       verificationState = "manually_attested";
-    } else if (textChanged) {
+    } else if (textChanged || (patch.actor !== undefined && patch.actor !== cl.actor) ||
+      (patch.modality !== undefined && patch.modality !== cl.modality) ||
+      (patch.status !== undefined && patch.status !== cl.status)) {
       verificationState = "stale_after_edit";
       // Editing a confirmed claim invalidates prior AI verification pending re-review
-      if (status === "confirmed" && !patch.status) {
+      if (status === "confirmed") {
         status = "unclear";
       }
     }
@@ -210,7 +214,7 @@ export function editClaimInRevision(
     return {
       ...cl,
       statement: patch.statement !== undefined ? patch.statement.trim() : cl.statement,
-      status,
+      status: cl.provenance === "user_decision" ? "unclear" : status,
       modality: patch.modality ?? cl.modality,
       actor: patch.actor ?? cl.actor,
       verificationState,
@@ -246,7 +250,7 @@ export function addManualClaimToRevision(
 ): ProjectRevision {
   const now = new Date().toISOString();
   const primarySource = current.sources[0];
-  const claimId = `REQ-${String(current.claims.length + 1).padStart(3, "0")}`;
+  const claimId = createId("REQ");
   const evidence = { ...current.evidence };
   const evidenceIds: string[] = [];
 
@@ -262,7 +266,7 @@ export function addManualClaimToRevision(
         start: idx,
         end: idx + q.length,
         representation: "original",
-        occurrenceState: "unique",
+        occurrenceState: primarySource.originalText.indexOf(q, idx + 1) < 0 ? "unique" : "ambiguous",
       };
       evidenceIds.push(evId);
     }
@@ -305,7 +309,9 @@ export function applyClarificationToRevision(
   proposal: ClarifyProposalResult,
   newSource: SourceRecord
 ): ProjectRevision | null {
-  if (proposal.baseRevisionId !== current.revisionId) {
+  if (proposal.baseRevisionId !== current.revisionId || current.sources.some(s => s.id === newSource.id) ||
+      proposal.addedClaims.some(c => current.claims.some(existing => existing.id === c.id)) ||
+      Object.keys(proposal.addedEvidence).some(id => Object.hasOwn(current.evidence, id))) {
     return null;
   }
 
@@ -341,7 +347,7 @@ export function applyClarificationToRevision(
         };
         continue;
       }
-    } else if (ev.occurrenceState !== "not_found" && newSource.redactionSegments.length === 0) {
+    } else if (ev.occurrenceState !== "not_found" && newSource.redactedText === newSource.originalText) {
       mergedEvidence[id] = { ...ev, representation: "original" };
       continue;
     }
@@ -381,6 +387,7 @@ export function applyManualClarificationToRevision(
   params: {
     issueId: string;
     answerText: string;
+    confirmedAnswer?: boolean;
     author: "client_clarification" | "user_decision";
   }
 ): ProjectRevision {
@@ -424,13 +431,13 @@ export function applyManualClarificationToRevision(
             ? "responsibility"
             : "deliverable";
 
-  const claimId = `REQ-${String(current.claims.length + 1).padStart(3, "0")}`;
+  const claimId = createId("REQ");
   const newClaim: RequirementClaim = {
     id: claimId,
     type: inferredType,
-    actor: inferredType === "responsibility" ? "shared" : "builder",
+    actor: "unspecified",
     statement: `${issue ? `${issue.title}: ` : ""}${params.answerText.trim()}`,
-    status: params.author === "client_clarification" ? "confirmed" : "unclear",
+    status: "unclear",
     modality: "mandatory",
     evidenceIds: [evId],
     provenance: params.author,
@@ -450,7 +457,7 @@ export function applyManualClarificationToRevision(
 
   const updatedIssues = current.issues.map((iss) => {
     if (iss.id !== params.issueId) return iss;
-    if (params.author === "user_decision") return iss;
+    if (params.author === "user_decision" || !params.confirmedAnswer) return iss;
     return {
       ...iss,
       state: "resolved" as const,

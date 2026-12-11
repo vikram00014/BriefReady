@@ -13,7 +13,7 @@ No user accounts or external business integrations are required.
 3. **ScopeGap Intelligence:** Context-aware ambiguity detection (protecting proper-noun feature names like *"Fast Checkout"*), 5 modular domain profiles (`Website`, `E-Commerce`, `Mobile`, `Design`, `General`) with negative-relevance suppression, and explainable question priority ranking.
 4. **Clarification Loop & Scope Guardian:** Interactive plain-language answers with explicit author provenance (`Client reply` vs. `Proposed by you`), before/after diff previews, full Undo/Redo, and follow-up scope-creep detection with polite change-request reply drafts.
 5. **Deterministic Brief & Deliverables Editor:** Single source of truth across editable brief, confirmed-only deliverables checklist, Developer vs. Client Responsibility Tracker, weighted blocker-gated Scope Readiness Meter, Markdown export, clipboard copy, and print view.
-6. **Graceful Manual Fallback:** If AI quotas are unavailable or the user prefers offline work, Manual Review mode preserves input and runs the entire workflow locally.
+6. **On-device fallback:** Manual review and recoverable AI outages use a local parser to suggest source-linked deliverables, budgets, deadlines and vague wording. A reviewer confirms suggestions before they appear in the checklist. When IndexedDB is blocked, opt-in drafts remain available in the current tab until reload.
 
 ## Tech Stack
 
@@ -43,10 +43,32 @@ npm run build
 npm run start
 ```
 
+After building, run `npx playwright install firefox webkit` and `npm run test:e2e` with desktop Chrome installed. Playwright starts the production server on port 3187. The suite checks keyboard navigation, clipboard fallback, blocked draft storage, offline manual entry and automated accessibility rules.
+
+The evaluation page includes a first-run audit of ten adapted public freelance requests. Frozen inputs and expected deliverables are in `tests/benchmark/public-briefs.json`. The scored outputs in `lib/benchmark/public-briefs-results.json` use one-based indices into each case's expected objectives and predictions. The recorded sample used the baseline AI pipeline from commit `5b0a942`. Independent human grading is pending.
+
 Open [http://localhost:3000](http://localhost:3000).
 
 ## Disclosure & Team
 
 * **Team:** Marvel (Solo entry — Vikram Kadam)
 * **Event:** CodeEncoders Hackathon (We Code Coders)
-* **AI Assistance Disclosure:** OpenAI Codex and Google Gemini (Antigravity) assisted with architecture planning, TypeScript implementation, test authoring, and documentation review during the authorised build window. All model calls, verification logic, and live tests were executed and validated against real endpoints.
+* **AI Assistance Disclosure:** OpenAI Codex and Google Gemini (Antigravity) assisted with architecture planning, TypeScript implementation, test authoring, and documentation review during the authorised build window. The test suite includes deterministic provider doubles. The evaluation runners make live calls when a server key is available. Independent human grading is pending.
+
+## Running the live evaluation
+
+Use Node 24 with the checked-in lockfile. After `npm ci`, run the following from the repository root with the Gemini key in the ignored local environment file.
+
+```sh
+npx tsx --env-file=.env tests/benchmark/run-public-briefs.ts
+npx tsx --env-file=.env tests/benchmark/run-public-briefs.ts --frozen
+npx tsx --env-file=.env tests/benchmark/run-starter-bench.ts
+```
+
+Results are written under `test-results/`. The starter benchmark includes a separate plain-prompt baseline. The two extraction models share a 20-second budget, with another five seconds reserved for verification. A rate-limit response ends the request. After a provider failure a loaded browser can still review source-linked local suggestions. A fresh offline page load requires a network connection.
+
+## Round 3 commitments
+
+1. Freeze the 100-case benchmark and obtain independent human labels for ownership, evidence and scope.
+2. Rank questions by decision dependencies and measure how many replies are needed to produce an estimate.
+3. Add a persistent, source-linked multi-reply change history with explicit supersession and conflict resolution.

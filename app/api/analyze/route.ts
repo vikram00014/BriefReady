@@ -1,3 +1,4 @@
+import { readRequestBody } from "@/lib/ai/requestBody";
 import { NextResponse } from "next/server";
 import { ProviderError } from "@/lib/ai/gemini";
 import { isExcessivelyRepetitive, runAnalyzePipeline } from "@/lib/ai/pipeline";
@@ -5,7 +6,7 @@ import { reserveOperationSlot } from "@/lib/ai/quota";
 import {
   AnalyzeRequestSchema,
   type ApiErrorEnvelope,
-  MAX_JSON_BODY_BYTES,
+
 } from "@/lib/schemas/briefready";
 import { createId } from "@/lib/utils";
 
@@ -25,20 +26,17 @@ export async function POST(request: Request) {
   const requestId = createId("req");
 
   // Basic Content-Length & JSON body size guard before allocating or hitting provider
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_JSON_BODY_BYTES) {
-    return errorResponse(413, {
-      ok: false,
-      requestId,
-      code: "PAYLOAD_TOO_LARGE",
-      message: "Request body is too large (max 64 KiB).",
-      allowManualFallback: true,
-    });
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return errorResponse(403, { ok: false, requestId, code: "INVALID_INPUT", message: "Cross-origin requests are disabled.", allowManualFallback: true });
+  }
+  if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
+    return errorResponse(415, { ok: false, requestId, code: "INVALID_INPUT", message: "Send a JSON request.", allowManualFallback: false });
   }
 
-  let rawText: string;
+  let rawText: string | null;
   try {
-    rawText = await request.text();
+    rawText = await readRequestBody(request);
   } catch {
     return errorResponse(400, {
       ok: false,
@@ -49,7 +47,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (Buffer.byteLength(rawText, "utf8") > MAX_JSON_BODY_BYTES) {
+  if (rawText === null) {
     return errorResponse(413, {
       ok: false,
       requestId,
@@ -112,7 +110,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await runAnalyzePipeline(parsed.data, requestId);
+    const result = await runAnalyzePipeline(parsed.data, requestId, undefined, request.signal);
     // Log metadata only — NEVER log client message content
     console.info(
       JSON.stringify({

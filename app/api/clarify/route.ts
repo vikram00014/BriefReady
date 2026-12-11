@@ -1,3 +1,4 @@
+import { readRequestBody } from "@/lib/ai/requestBody";
 import { NextResponse } from "next/server";
 import { ProviderError } from "@/lib/ai/gemini";
 import { runClarifyPipeline } from "@/lib/ai/pipeline";
@@ -5,7 +6,7 @@ import { reserveOperationSlot } from "@/lib/ai/quota";
 import {
   type ApiErrorEnvelope,
   ClarifyRequestSchema,
-  MAX_JSON_BODY_BYTES,
+
 } from "@/lib/schemas/briefready";
 import { createId } from "@/lib/utils";
 
@@ -23,20 +24,17 @@ function errorResponse(status: number, envelope: ApiErrorEnvelope) {
 export async function POST(request: Request) {
   const requestId = createId("clr");
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_JSON_BODY_BYTES) {
-    return errorResponse(413, {
-      ok: false,
-      requestId,
-      code: "PAYLOAD_TOO_LARGE",
-      message: "Clarification payload exceeds 64 KiB.",
-      allowManualFallback: true,
-    });
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return errorResponse(403, { ok: false, requestId, code: "INVALID_INPUT", message: "Cross-origin requests are disabled.", allowManualFallback: true });
+  }
+  if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
+    return errorResponse(415, { ok: false, requestId, code: "INVALID_INPUT", message: "Send a JSON request.", allowManualFallback: false });
   }
 
-  let rawText: string;
+  let rawText: string | null;
   try {
-    rawText = await request.text();
+    rawText = await readRequestBody(request);
   } catch {
     return errorResponse(400, {
       ok: false,
@@ -47,7 +45,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (Buffer.byteLength(rawText, "utf8") > MAX_JSON_BODY_BYTES) {
+  if (rawText === null) {
     return errorResponse(413, {
       ok: false,
       requestId,
@@ -99,7 +97,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const proposal = await runClarifyPipeline(parsed.data);
+    const proposal = await runClarifyPipeline(parsed.data, undefined, request.signal);
     console.info(
       JSON.stringify({
         event: "clarify_ok",

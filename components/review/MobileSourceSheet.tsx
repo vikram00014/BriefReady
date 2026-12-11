@@ -38,6 +38,7 @@ export function MobileSourceSheet({
   return (
     <dialog
       ref={dialogRef}
+      aria-modal="true"
       aria-labelledby={titleId}
       onClose={() => {
         if (dialogRef.current) dialogRef.current.returnValue = "";

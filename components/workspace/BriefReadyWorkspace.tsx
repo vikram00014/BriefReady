@@ -109,6 +109,8 @@ export function BriefReadyWorkspace() {
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [autosaveEnabled, setAutosaveEnabled] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [tabOnly, setTabOnly] = useState(false);
+  const [localReason, setLocalReason] = useState("");
 
   const [fallbackCopyText, setFallbackCopyText] = useState<string | null>(null);
 
@@ -123,8 +125,9 @@ export function BriefReadyWorkspace() {
   useEffect(() => {
     if (!autosaveEnabled || !revision) return;
     const t = setTimeout(() => {
-      void saveProjectLocally(revision).then(async (ok) => {
-        if (ok) setSavedProjects(await listSavedProjects());
+      void saveProjectLocally(revision).then(async (storage) => {
+        setTabOnly(storage === "tab");
+        setSavedProjects(await listSavedProjects());
       });
     }, 600);
     return () => clearTimeout(t);
@@ -157,10 +160,15 @@ export function BriefReadyWorkspace() {
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === "string" ? reader.result : "";
-      setDraftText(content.slice(0, MAX_SOURCE_LENGTH));
+      if (content.length > MAX_SOURCE_LENGTH) {
+        setInputError(`This file contains ${content.length} characters. Choose a section of up to ${MAX_SOURCE_LENGTH} characters to import.`);
+        return;
+      }
+      setDraftText(content);
       setInputError(null);
       setActivePresetId(null);
     };
+    reader.onerror = () => setInputError("This file could not be read. Your current text is preserved.");
     reader.readAsText(file);
   };
 
@@ -178,18 +186,20 @@ export function BriefReadyWorkspace() {
     setShowPrivacyModal(true);
   };
 
-  const startManualReview = () => {
-    if (!draftText.trim()) {
+  const openLocalReview = (text: string, reason: string) => {
+    if (!text.trim()) {
       setInputError("Paste a client message first to start a manual review.");
       return;
     }
-    const manualRev = createManualRevision(draftText.trim());
+    const manualRev = createManualRevision(text);
+    setLocalReason(reason);
     setHistory({ past: [], present: manualRev, future: [], activeOperationId: null });
     setSelectedClaimId(null);
     setActiveStage("review");
     setApiError(null);
     setShowPrivacyModal(false);
   };
+  const startManualReview = () => openLocalReview(draftText, "Review the suggested phrases and confirm the ones your client agreed to.");
 
   const runAnalysis = async (approved: {
     originalText: string;
@@ -234,15 +244,15 @@ export function BriefReadyWorkspace() {
       try {
         data = JSON.parse(rawBody) as typeof data;
       } catch {
-        setApiError({
-          message:
-            "The review service returned an unexpected response. Your text is preserved — retry or review manually.",
-          allowManualFallback: true,
-        });
+        openLocalReview(approved.originalText, "The review service was unavailable. These suggestions were found on your device.");
         return;
       }
 
       if (!resp.ok || !data.ok || !data.revision) {
+        if (data.allowManualFallback !== false && (resp.status === 429 || resp.status >= 500)) {
+          openLocalReview(approved.originalText, "AI review was unavailable. These suggestions were found on your device.");
+          return;
+        }
         setApiError({
           message: data.message ?? "Review could not complete right now. Your text is safe.",
           allowManualFallback: data.allowManualFallback !== false,
@@ -270,10 +280,7 @@ export function BriefReadyWorkspace() {
         return;
       }
       if (activeOpRef.current === operationId) {
-        setApiError({
-          message: "Could not reach the review service. Your text is preserved — retry or review manually.",
-          allowManualFallback: true,
-        });
+        openLocalReview(approved.originalText, "The review service could not be reached. These suggestions were found on your device.");
       }
     } finally {
       clearTimeout(stageTimer);
@@ -294,7 +301,8 @@ export function BriefReadyWorkspace() {
   const updateCurrentRevision = (updater: (rev: ProjectRevision) => ProjectRevision) => {
     setHistory((prev) => {
       if (!prev.present) return prev;
-      return pushRevision(prev, updater(prev.present));
+      const next = updater(prev.present);
+      return next === prev.present ? prev : pushRevision(prev, { ...next, revisionId: createId("rev"), parentRevisionId: prev.present.revisionId });
     });
   };
 
@@ -341,6 +349,8 @@ export function BriefReadyWorkspace() {
           ...rev.evidence,
           [evidenceId]: { ...ev, start, end, occurrenceState: "disambiguated" },
         },
+        claims: rev.claims.map(claim => claim.evidenceIds.includes(evidenceId)
+          ? { ...claim, status: "unclear", verificationState: "stale_after_edit" } : claim),
         changeSummary: "Updated highlighted source phrase",
       };
     });
@@ -348,16 +358,12 @@ export function BriefReadyWorkspace() {
 
   const handleSaveLocally = async () => {
     if (!revision) return;
-    const ok = await saveProjectLocally(revision);
-    if (ok) {
-      setAutosaveEnabled(true);
-      setSavedProjects(await listSavedProjects());
-      setSaveFeedback("Saved on device");
-      setTimeout(() => setSaveFeedback(null), 2200);
-    } else {
-      setSaveFeedback("Storage blocked — use Export");
-      setTimeout(() => setSaveFeedback(null), 3000);
-    }
+    const storage = await saveProjectLocally(revision);
+    setAutosaveEnabled(true);
+    setTabOnly(storage === "tab");
+    setSavedProjects(await listSavedProjects());
+    setSaveFeedback(storage === "tab" ? "Saved in this tab" : "Saved on device");
+    setTimeout(() => setSaveFeedback(null), 2200);
   };
 
   const filteredClaims = useMemo(() => {
@@ -447,8 +453,9 @@ export function BriefReadyWorkspace() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  aria-label="Import client request from a text file"
                   accept=".txt,.md,text/plain,text/markdown"
-                  className="visually-hidden"
+                  hidden
                   onChange={(e) => handleLoadFile(e.target.files?.[0])}
                 />
                 <button
@@ -595,7 +602,7 @@ export function BriefReadyWorkspace() {
                   onClick={async () => {
                     if (window.confirm("Remove all saved BriefReady projects from this browser?")) {
                       await clearAllSavedProjects();
-                      setSavedProjects([]);
+                      setSavedProjects(await listSavedProjects());
                       setShowSavedDrawer(false);
                     }
                   }}
@@ -657,6 +664,12 @@ export function BriefReadyWorkspace() {
             <h2 id="examples-heading" className="m-0 text-xs font-semibold text-[var(--muted)]">
               Explore an example
             </h2>
+            <button type="button" className="pressable text-sm font-semibold text-[var(--forest)] underline"
+              onClick={() => {
+                const sample = DEMO_PRESETS[0]!;
+                setActivePresetId(sample.id);
+                openLocalReview(sample.requestText, "Sample walkthrough · Suggestions generated on this device.");
+              }}>Open sample walkthrough without AI</button>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {DEMO_PRESETS.map((preset) => (
                 <button
@@ -785,6 +798,8 @@ export function BriefReadyWorkspace() {
                   setSelectedClaimId(null);
                   setApiError(null);
                   setAutosaveEnabled(false);
+                  setTabOnly(false);
+                  setLocalReason("");
                 }}
                 className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
               >
@@ -794,12 +809,18 @@ export function BriefReadyWorkspace() {
             </div>
           </div>
 
+          {tabOnly && <p role="status">Persistent storage is unavailable. This draft stays in this tab until you reload or close it. Export a copy to keep it.</p>}
+          {revision.metadata && revision.metadata.mode !== "manual" && <p role="status" className="text-sm text-[var(--muted)]">
+            {revision.metadata.mode === "ai_partial" ? "Some verification decisions are missing. Review those claims before confirming them." :
+              revision.metadata.mode === "ai_unverified" ? "AI extraction completed without semantic verification." : "Semantic checks completed for eligible claims."}
+          </p>}
+          {localReason && revision.metadata?.mode === "manual" && <p role="status">{localReason}</p>}
           {/* 3-Stage Stepper Bar: 1. Review -> 2. Clarify -> 3. Final brief */}
           <div className="no-print flex flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
               aria-label="Project review stages"
-              className="flex flex-1 gap-1 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-1 sm:max-w-lg"
+              className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-1 sm:max-w-lg"
             >
               {(
                 [
@@ -819,6 +840,18 @@ export function BriefReadyWorkspace() {
                     key={tab.id}
                     type="button"
                     role="tab"
+                    id={`stage-${tab.id}`}
+                    aria-controls={selected ? "stage-panel" : undefined}
+                    tabIndex={selected ? 0 : -1}
+                    onKeyDown={(event) => {
+                      const tabs = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+                      const index = tabs.indexOf(event.currentTarget);
+                      const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+                      if (next === undefined) return;
+                      event.preventDefault();
+                      tabs[next]?.focus();
+                      tabs[next]?.click();
+                    }}
                     aria-selected={selected}
                     onClick={() => setActiveStage(tab.id)}
                     className={cn(
@@ -882,7 +915,7 @@ export function BriefReadyWorkspace() {
               </div>
             </aside>
 
-            <div className="space-y-4 lg:col-span-7 print:w-full">
+            <div role="tabpanel" id="stage-panel" aria-labelledby={`stage-${activeStage}`} className="space-y-4 lg:col-span-7 print:w-full">
               <div className="no-print">
                 <ReadinessCard
                   readiness={readiness}
@@ -1131,7 +1164,12 @@ export function BriefReadyWorkspace() {
                                 {ev && (
                                   <p className="mt-1 mb-0 text-xs text-[var(--muted)]">
                                     &ldquo;{ev.quote}&rdquo;
-                                    {claim.verificationState === "stale_after_edit" && " · Edited by you"}
+                                    {" · " + ({
+                                      exact_and_supported: "Source verified", exact_only_unverified: "Local suggestion",
+                                      insufficient_support: "Insufficient evidence", contradicted: "Conflicting evidence",
+                                      verifier_unavailable: "Verification unavailable", stale_after_edit: "Edited · check again",
+                                      manually_attested: claim.provenance === "user_decision" ? "Pending client confirmation" : "Human reviewed"
+                                    }[claim.verificationState])}
                                   </p>
                                 )}
 
@@ -1276,7 +1314,7 @@ export function BriefReadyWorkspace() {
                   }
                   onUpdateSummary={(summary) =>
                     setHistory((prev) =>
-                      prev.present ? { ...prev, present: { ...prev.present, projectSummary: summary } } : prev
+                      prev.present ? { ...prev, present: { ...prev.present, projectSummary: summary, summaryEdited: true } } : prev
                     )
                   }
                   onUpdateNotes={(notes) =>

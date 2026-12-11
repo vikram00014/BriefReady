@@ -387,6 +387,7 @@ async function main() {
       validSchemaRunsC += 1;
     } catch (err) {
       failedRunsC += 1;
+      recallTotal += tc.requiredRecall?.length ?? 0;
       runError = err instanceof Error ? err.message : "Pipeline failed";
     }
 
@@ -589,7 +590,8 @@ async function main() {
     cases: results,
   };
 
-  const outPath = path.resolve(process.cwd(), "lib/benchmark/round2-results.json");
+  const outPath = path.resolve(process.cwd(), "test-results/starter-candidate.json");
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(summary, null, 2) + "\n", "utf8");
   console.log("\n=== SUMMARY (commit " + testedCommit + ") ===");
   console.log(JSON.stringify(summary.metrics, null, 2));

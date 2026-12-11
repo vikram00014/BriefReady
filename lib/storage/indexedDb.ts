@@ -1,9 +1,6 @@
 import type { ProjectRevision } from "@/lib/schemas/briefready";
 
-const DB_NAME = "briefready_local_v1";
-const STORE_NAME = "projects";
-const DB_VERSION = 1;
-
+const STORE = "projects";
 export interface SavedProjectEntry {
   projectId: string;
   title: string;
@@ -11,90 +8,56 @@ export interface SavedProjectEntry {
   revision: ProjectRevision;
 }
 
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined" || !("indexedDB" in window)) {
-      reject(new Error("IndexedDB unavailable"));
-      return;
-    }
-    const req = window.indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: "projectId" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("Could not open IndexedDB"));
+const sessionDrafts = new Map<string, SavedProjectEntry>();
+
+async function inStore<T>(
+  mode: IDBTransactionMode,
+  request: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = window.indexedDB.open("briefready_local_v1", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: "projectId" });
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+    open.onblocked = () => reject(new Error("Draft storage is blocked"));
   });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      const operation = request(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(operation.result);
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("Draft transaction failed"));
+    });
+  } finally {
+    db.close();
+  }
 }
 
-export async function saveProjectLocally(revision: ProjectRevision): Promise<boolean> {
+export async function saveProjectLocally(revision: ProjectRevision): Promise<"device" | "tab"> {
+  const entry = { projectId: revision.projectId, title: revision.projectTitle, updatedAt: new Date().toISOString(), revision };
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const entry: SavedProjectEntry = {
-        projectId: revision.projectId,
-        title: revision.projectTitle,
-        updatedAt: new Date().toISOString(),
-        revision,
-      };
-      tx.objectStore(STORE_NAME).put(entry);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return true;
+    await inStore("readwrite", store => store.put(entry));
+    sessionDrafts.delete(entry.projectId);
+    return "device";
   } catch {
-    return false;
+    sessionDrafts.set(entry.projectId, entry);
+    return "tab";
   }
 }
 
 export async function listSavedProjects(): Promise<SavedProjectEntry[]> {
-  try {
-    const db = await openDb();
-    const items = await new Promise<SavedProjectEntry[]>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => resolve((req.result as SavedProjectEntry[]) ?? []);
-      req.onerror = () => reject(req.error);
-    });
-    db.close();
-    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  } catch {
-    return [];
-  }
+  const stored: SavedProjectEntry[] = await inStore("readonly", store => store.getAll()).catch(() => []);
+  const entries = new Map(stored.map(entry => [entry.projectId, entry]));
+  for (const [id, draft] of sessionDrafts) entries.set(id, draft);
+  return [...entries.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export async function deleteSavedProject(projectId: string): Promise<boolean> {
-  try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(projectId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return true;
-  } catch {
-    return false;
-  }
+export async function deleteSavedProject(projectId: string) {
+  const removed = sessionDrafts.delete(projectId);
+  return inStore("readwrite", store => store.delete(projectId)).then(() => true, () => removed);
 }
 
-export async function clearAllSavedProjects(): Promise<boolean> {
-  try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-    return true;
-  } catch {
-    return false;
-  }
+export async function clearAllSavedProjects() {
+  sessionDrafts.clear();
+  return inStore("readwrite", store => store.clear()).then(() => true, () => false);
 }

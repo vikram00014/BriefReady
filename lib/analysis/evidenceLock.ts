@@ -143,18 +143,6 @@ export function locateExactEvidence(sourceText: string, rawQuote: string): Exact
     searchFrom = idx + 1;
   }
 
-  // Case-preserving exact match failed — try case-insensitive ONLY to detect casing drift without altering offsets,
-  // still checking exact UTF-16 slice length.
-  if (matches.length === 0) {
-    const lowerSource = sourceText.toLowerCase();
-    const lowerQuote = quote.toLowerCase();
-    let idx = lowerSource.indexOf(lowerQuote);
-    while (idx !== -1) {
-      matches.push(idx);
-      idx = lowerSource.indexOf(lowerQuote, idx + 1);
-    }
-  }
-
   if (matches.length === 0) {
     return { start: 0, end: 0, occurrenceState: "not_found" };
   }
@@ -346,8 +334,8 @@ export function runDeterministicClaimChecks(params: {
   const comparator = params.existingComparator ?? detectBoundComparator(enclosingClause || params.quote);
 
   // 1. Missing exact source span -> fail closed immediately
-  if (params.occurrenceState === "not_found") {
-    warnings.push("Quoted phrase not found verbatim in source; downgraded to Unclear.");
+  if (params.occurrenceState === "not_found" || params.occurrenceState === "ambiguous") {
+    warnings.push("Source evidence could not be located uniquely. Review the original wording.");
     return {
       modality,
       status: "unclear",
@@ -490,9 +478,9 @@ export function applySemanticVerdict(
   verifierAvailable: boolean
 ): RequirementClaim {
   if (!verifierAvailable || !verdict) {
-    // Verifier unavailable: never falsely label as AI-verified; retain deterministic status with honest badge
     return {
       ...claim,
+      status: "unclear",
       verificationState:
         claim.verificationState === "insufficient_support"
           ? "insufficient_support"

@@ -3,14 +3,17 @@ import { expect, test } from "@playwright/test";
 test("Core BriefReady workflow: Home -> Privacy review -> 3-Stage Review/Clarify/Brief -> Edit & Copy", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  await page.route("**/api/analyze", route => route.fulfill({
+    status: 429, json: { ok: false, allowManualFallback: true, message: "Quota unavailable" },
+  }));
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
   // 1. Clean modern home page with zero login
   await expect(page.getByRole("heading", { name: /Know what your client really wants/i })).toBeVisible();
   await page.screenshot({
-    path: "C:/Users/vikra/.gemini/antigravity/brain/17366fc3-5654-4613-906f-047724eddeaf/scratch/v2-home.png",
+    path: testInfo.outputPath("v2-home.png"),
     fullPage: false,
   });
 
@@ -28,7 +31,7 @@ test("Core BriefReady workflow: Home -> Privacy review -> 3-Stage Review/Clarify
     page.getByRole("complementary", { name: /Original source/i }).getByText(/Source evidence/i)
   ).toBeVisible();
   await page.screenshot({
-    path: "C:/Users/vikra/.gemini/antigravity/brain/17366fc3-5654-4613-906f-047724eddeaf/scratch/v2-review.png",
+    path: testInfo.outputPath("v2-review.png"),
     fullPage: false,
   });
 
@@ -36,7 +39,7 @@ test("Core BriefReady workflow: Home -> Privacy review -> 3-Stage Review/Clarify
   await page.getByRole("tab", { name: /2.*Clarify/i }).click();
   await expect(page.getByRole("heading", { name: /Questions to ask your client/i })).toBeVisible();
   await page.screenshot({
-    path: "C:/Users/vikra/.gemini/antigravity/brain/17366fc3-5654-4613-906f-047724eddeaf/scratch/v2-clarify.png",
+    path: testInfo.outputPath("v2-clarify.png"),
     fullPage: false,
   });
 
@@ -58,10 +61,11 @@ test("Core BriefReady workflow: Home -> Privacy review -> 3-Stage Review/Clarify
   await expect(page.getByRole("heading", { name: /How your project data is handled/i })).toBeVisible();
 });
 
-test("Manual review fallback works offline on 390px mobile viewport", async ({ page }) => {
+test("Manual review fallback works offline on 390px mobile viewport", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
 
+  await context.setOffline(true);
   await page.getByRole("button", { name: /Business website/i }).click();
   await page.getByRole("button", { name: /Or review manually without AI/i }).click();
 

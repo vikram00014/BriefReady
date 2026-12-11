@@ -178,6 +178,7 @@ describe("ScopeGap suppression, Composer, Readiness, and Revision Reducer", () =
     const afterClientReply = applyManualClarificationToRevision(manual, {
       issueId: timelineIssue.id,
       answerText: "Launch by 15 February 2027",
+      confirmedAnswer: true,
       author: "client_clarification",
     });
     expect(afterClientReply.issues.find((i) => i.id === timelineIssue.id)?.state).toBe("resolved");

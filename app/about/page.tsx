@@ -89,7 +89,7 @@ export default function AboutPage() {
             <li>By default, your workspace lives only in memory and disappears when you close or reload the tab.</li>
             <li>
               Saving drafts locally is strictly opt-in (when you click <strong>Save draft</strong>). Saved projects
-              live only in your browser&apos;s local IndexedDB storage.
+              use IndexedDB when available. If storage is blocked, they stay in the current tab until you close or reload it. Private windows may also discard stored drafts when closed.
             </li>
             <li>
               Open <strong>My projects</strong> on the home screen at any time to delete individual drafts or click{" "}

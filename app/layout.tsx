@@ -36,7 +36,7 @@ export default function RootLayout({
         </a>
 
         <header className="sticky-chrome sticky top-0 z-30 border-b border-[var(--mist-soft)]">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-1 sm:gap-4 px-4 py-3 sm:px-6">
             <Link
               href="/"
               className="group flex items-center gap-2.5 text-[var(--forest)] no-underline"
