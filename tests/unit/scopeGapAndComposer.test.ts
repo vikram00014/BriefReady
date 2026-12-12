@@ -155,7 +155,19 @@ describe("ScopeGap suppression, Composer, Readiness, and Revision Reducer", () =
     expect(brief.timelineText).toBe("To be confirmed");
     expect(brief.budgetText).toBe("To be confirmed");
 
+    const owned: ProjectRevision = {...rev, claims: [
+      {...rev.claims[0]!, type: "functional", actor: "client", statement: "Client configures email"},
+      {...rev.claims[1]!, type: "functional", actor: "third_party", statement: "Agency sets up analytics", status: "confirmed", verificationState: "manually_attested", modality: "mandatory"},
+    ]};
+    const objective = composeBrief({...rev, claims: [{...rev.claims[0]!, type:"objective", statement:"For a fundraiser"}]});
+    expect(objective.overview).toBe("For a fundraiser");
+    expect(objective.confirmedDeliverables).toEqual([]);
+    const split = composeBrief(owned);
+    expect(split.confirmedFunctionality).toEqual([]);
+    expect(split.clientResponsibilities[0]?.statement).toBe("Client configures email");
+    expect(split.thirdPartyResponsibilities[0]?.statement).toBe("Agency sets up analytics");
     const md = exportBriefToMarkdown(rev);
+    expect(md).not.toMatch(/REQ-|rev-|Revision:/);
     expect(md).toContain("- [ ] Build a four-page bakery website");
     expect(md).toContain("**Timeline:** To be confirmed");
     expect(md).toContain("## Explicit Out-of-Scope / Launch Exclusions");

@@ -1,4 +1,4 @@
-import { readRequestBody } from "@/lib/ai/requestBody";
+import { isSameOriginRequest, readRequestBody } from "@/lib/ai/requestBody";
 import { NextResponse } from "next/server";
 import { ProviderError } from "@/lib/ai/gemini";
 import { runClarifyPipeline } from "@/lib/ai/pipeline";
@@ -24,8 +24,7 @@ function errorResponse(status: number, envelope: ApiErrorEnvelope) {
 export async function POST(request: Request) {
   const requestId = createId("clr");
 
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request)) {
     return errorResponse(403, { ok: false, requestId, code: "INVALID_INPUT", message: "Cross-origin requests are disabled.", allowManualFallback: true });
   }
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {

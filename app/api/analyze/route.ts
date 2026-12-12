@@ -1,4 +1,4 @@
-import { readRequestBody } from "@/lib/ai/requestBody";
+import { isSameOriginRequest, readRequestBody } from "@/lib/ai/requestBody";
 import { NextResponse } from "next/server";
 import { ProviderError } from "@/lib/ai/gemini";
 import { isExcessivelyRepetitive, runAnalyzePipeline } from "@/lib/ai/pipeline";
@@ -26,8 +26,7 @@ export async function POST(request: Request) {
   const requestId = createId("req");
 
   // Basic Content-Length & JSON body size guard before allocating or hitting provider
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request)) {
     return errorResponse(403, { ok: false, requestId, code: "INVALID_INPUT", message: "Cross-origin requests are disabled.", allowManualFallback: true });
   }
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {

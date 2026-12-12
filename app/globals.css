@@ -219,3 +219,15 @@ mark.evidence-conflict {
     border: none !important;
   }
 }
+
+main, dialog { overflow-wrap: anywhere; }
+main :is(input, textarea, select) { min-width: 0; max-width: 100%; }
+@media print { h1, h2, h3 { break-after: avoid; } li { break-inside: avoid; } }
+
+@media print {
+  body { display: block !important; min-height: 0 !important; }
+  main { padding: 4mm 6mm !important; }
+  #stage-panel .card-surface { padding: 0 !important; }
+  #stage-panel .card-surface > * { margin-bottom: 10px !important; }
+  #stage-panel .card-surface > :last-child { margin-bottom: 0 !important; }
+}

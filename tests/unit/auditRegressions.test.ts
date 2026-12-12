@@ -254,7 +254,7 @@ describe("Round 2 Production Quality Audit regressions", () => {
     expect(brief.userDecisions).toHaveLength(1);
     const md = exportBriefToMarkdown(updated);
     expect(md).toContain("## Proposed by Builder (Awaiting Client Confirmation)");
-    expect(md.split("## Deliverables Checklist")[1]!.split("## Timeline")[0]).not.toContain("Proposed pages");
+    expect(md.split("## Deliverables")[1]!.split("## Timeline")[0]).not.toContain("Proposed pages");
   });
 
   it("enforces per-session rate limit and global concurrency cap gracefully", () => {

@@ -1,14 +1,19 @@
 # BriefReady
 
-**From vague client requests to verified project briefs.**
+**Turn a client message into a project brief.**
 
-BriefReady is an evidence-driven project scope review workspace for freelancers, designers, and small software teams. Paste an unstructured client email, chat message, or discovery note, and BriefReady separates **Confirmed requirements**, **Unclear wording**, and **Missing decisions**, cites exact UTF-16 phrases from the original request, generates a confirmed-only deliverables checklist, and prioritises plain-language questions to send to the client — without presenting AI assumptions as confirmed facts.
+[Open BriefReady](https://briefready-beige.vercel.app/) and try “Build a modern website quickly.” No account is required.
 
-No user accounts or external business integrations are required.
+1. Choose **Create project brief** to check the message before sending it to Gemini. For a local example, use **Open sample walkthrough without AI**.
+2. In **Requirements**, click a quote to see the original wording. Check the owner and confirm local suggestions only when agreed. Optional ideas and exclusions stay separate.
+3. **Client questions** copies the top three questions by default. Select individual questions or record an answer. Expand the follow-up check to compare a new request with the current scope.
+4. **Project brief** lets you edit the title, overview, timeline, budget and notes. Copy, download Markdown or print at any time. Unresolved terms remain visible.
+
+Use fictional data for demos. Google may review unpaid service inputs and outputs. Do not submit personal, sensitive or confidential information. [Privacy and regional restrictions](https://briefready-beige.vercel.app/about) apply. **Save draft** enables local autosave and may retain unmasked source messages. Delete drafts under **My projects**.
 
 ## Key Capabilities
 
-1. **Privacy Shield (Local-First Redaction):** Auto-detects emails, phone numbers, API keys, and credential-bearing URLs in the browser, lets users add manual redactions or edit the payload before AI transmission, and keeps the original message and restoration map strictly on device.
+1. **Privacy Shield (Local-First Redaction):** Auto-detects emails, phone numbers, API keys, and credential-bearing URLs in the browser, lets users add manual redactions or edit the payload before AI transmission, and keeps the restoration map on the device. An approved preview can still contain the entire original message.
 2. **EvidenceLock (Hybrid Requirement Compiler):** Combines structured extraction (`gemini-3.5-flash-lite` + Zod v4 `z.toJSONSchema`), deterministic server-side checks (exact UTF-16 character offsets, bound comparators such as *up to / at least / around*, numeric & currency consistency, unstated vendor blocking, exclusion/optional/conditional preservation), and single-pass batched semantic verification (`gemini-decision-1`, 0 output tokens).
 3. **ScopeGap Intelligence:** Context-aware ambiguity detection (protecting proper-noun feature names like *"Fast Checkout"*), 5 modular domain profiles (`Website`, `E-Commerce`, `Mobile`, `Design`, `General`) with negative-relevance suppression, and explainable question priority ranking.
 4. **Clarification Loop & Scope Guardian:** Interactive plain-language answers with explicit author provenance (`Client reply` vs. `Proposed by you`), before/after diff previews, full Undo/Redo, and follow-up scope-creep detection with polite change-request reply drafts.
@@ -27,7 +32,7 @@ No user accounts or external business integrations are required.
 
 ```bash
 # 1. Install dependencies from lockfile
-npm install
+npm ci
 
 # 2. Configure your server-side Gemini API key (free tier supported)
 cp .env.example .env.local
@@ -48,6 +53,10 @@ After building, run `npx playwright install firefox webkit` and `npm run test:e2
 The evaluation page includes release results and a historical first-run audit of ten adapted public freelance requests. Frozen inputs and expected deliverables are in `tests/benchmark/public-briefs.json`. The scored outputs in `lib/benchmark/public-briefs-results.json` use one-based indices into each case's expected objectives and predictions. The recorded sample used the baseline AI pipeline from commit `5b0a942`. Independent human grading is pending.
 
 Open [http://localhost:3000](http://localhost:3000).
+
+## Acceptance checks
+
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run test:e2e`. Use installed Chrome and Playwright Firefox/WebKit. Set `BRIEFREADY_TEST_URL` to run the browser suite against a deployment. Provider failures are simulated separately from live smoke checks. Offline tests load the page before disconnecting.
 
 ## Disclosure & Team
 
@@ -75,6 +84,6 @@ Results are written under `test-results/`. The starter benchmark includes a sepa
 
 ## Release evidence
 
-The external regression run on engine commit `dd3fc2f` completed 5/10 requests on the first model and 9/10 including fallback. It recovered 31/37 expected objectives. Of 39 confirmed mandatory statements, 38 had supported scope and 32 also had the correct actor. Across all ten attempts, median latency was 6.60 seconds and p95 was 12.27 seconds. These small, AI-assisted results fall short of the first-attempt, strict precision and recall targets.
+The external regression run on engine commit `dd3fc2f` completed 5/10 requests on the first model and 9/10 including fallback. It recovered 31/37 expected objectives. Of 39 confirmed mandatory statements, 38 had supported scope, 33 had correct ownership and 32 satisfied both criteria. Across all ten attempts, median latency was 6.60 seconds and p95 was 12.27 seconds. These small, AI-assisted results fall short of the first-attempt, strict precision and recall targets.
 
 See [the issue register](RELEASE-AUDIT.md), [scored release outputs](lib/benchmark/round2-external-final.json) and [the public reliability page](https://briefready-beige.vercel.app/evaluation). The published app displays its own deployment commit. Documentation and evidence commits can follow the evaluated engine commit.

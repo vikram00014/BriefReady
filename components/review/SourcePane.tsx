@@ -53,7 +53,7 @@ export function SourcePane({
   useEffect(() => {
     const el = containerRef.current?.querySelector<HTMLElement>('[data-active-evidence="true"]');
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [activeEvidence?.id, activeEvidence?.start]);
 

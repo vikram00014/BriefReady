@@ -3,11 +3,12 @@
 import { Download, Printer, UserCheck, Wrench, Ban, Sparkles, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { composeBrief, exportBriefToMarkdown } from "@/lib/analysis/composer";
+import { isConfirmed, composeBrief, exportBriefToMarkdown } from "@/lib/analysis/composer";
 import type { ProjectRevision } from "@/lib/schemas/briefready";
 
 interface BriefEditorPanelProps {
   revision: ProjectRevision;
+  onSaveTerm: (type: "timeline" | "budget", text: string, id?: string) => void;
   onUpdateTitle: (title: string) => void;
   onUpdateSummary: (summary: string) => void;
   onUpdateNotes: (notes: string) => void;
@@ -18,6 +19,7 @@ interface BriefEditorPanelProps {
 
 export function BriefEditorPanel({
   revision,
+  onSaveTerm,
   onUpdateTitle,
   onUpdateSummary,
   onUpdateNotes,
@@ -29,6 +31,7 @@ export function BriefEditorPanel({
   const brief = composeBrief(revision);
   const checklistItems = [...brief.confirmedDeliverables, ...brief.confirmedFunctionality];
 
+  const additionalTasks = brief.builderResponsibilities.filter(task => !checklistItems.includes(task));
   const handleDownloadMarkdown = () => {
     const md = exportBriefToMarkdown(revision);
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
@@ -71,7 +74,7 @@ export function BriefEditorPanel({
           <CopyButton
             variant="primary"
             size="sm"
-            label="Copy complete brief"
+            label="Copy brief"
             getText={() => exportBriefToMarkdown(revision)}
             onCopyFailed={onCopyFailed}
           />
@@ -81,7 +84,7 @@ export function BriefEditorPanel({
             className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            .md
+            Download brief
           </button>
           <button
             type="button"
@@ -89,14 +92,14 @@ export function BriefEditorPanel({
             className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-            Print / PDF
+            Print/PDF
           </button>
         </div>
       </div>
 
       {/* Exact export preview mode */}
-      {showExportPreview ? (
-        <div className="card-surface p-5">
+      {showExportPreview && (
+        <div className="no-print card-surface p-5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--muted)]">
               Exact Markdown text copied to clipboard
@@ -106,9 +109,8 @@ export function BriefEditorPanel({
             {exportBriefToMarkdown(revision)}
           </pre>
         </div>
-      ) : (
-        /* Notion-inspired clean white document editor */
-        <div className="card-surface space-y-5 p-6">
+      )}
+        <div className={`card-surface space-y-5 p-4 sm:p-6 ${showExportPreview ? "hidden print:block" : ""}`}>
           <div>
             <label htmlFor="brief-title-input" className="no-print mb-1 block text-xs font-medium text-[var(--muted)]">
               Editable Project Title
@@ -121,7 +123,7 @@ export function BriefEditorPanel({
               className="no-print heading-tight w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold text-[var(--ink)] hover:border-[var(--mist-soft)] focus:border-[var(--mist)] focus:bg-[var(--canvas)]"
             />
             <h1 className="hidden text-2xl font-semibold text-[var(--ink)] print:block">
-              {revision.projectTitle}
+              {brief.title}
             </h1>
           </div>
 
@@ -143,14 +145,34 @@ export function BriefEditorPanel({
           </div>
 
           <div className="grid grid-cols-1 gap-3 border-t border-[var(--mist-soft)] pt-4 sm:grid-cols-2">
-            <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5">
-              <div className="text-xs font-medium text-[var(--muted)]">Timeline</div>
-              <p className="mt-1 mb-0 text-sm font-semibold text-[var(--ink)]">{brief.timelineText}</p>
-            </div>
-            <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5">
-              <div className="text-xs font-medium text-[var(--muted)]">Budget</div>
-              <p className="mt-1 mb-0 text-sm font-semibold text-[var(--ink)]">{brief.budgetText}</p>
-            </div>
+            {(["timeline", "budget"] as const).map(type => {
+              const items = revision.claims.filter(c => c.type === type && c.modality === "mandatory" && isConfirmed(c));
+              const label = type === "timeline" ? "Timeline" : "Budget";
+              return <section key={type} className="rounded-xl bg-[var(--surface-subtle)] p-3.5">
+                <h3 className="text-sm font-semibold">{label}</h3>
+                {(items.length ? items : [undefined]).map(item => (
+                  <div key={item ? item.id + ":" + item.revision : type}>
+                    <p className="my-1 text-sm">{item?.statement ?? "To be confirmed"}</p>
+                    <details className="no-print text-sm">
+                      <summary className="cursor-pointer font-medium text-[var(--emerald)]">{item ? "Edit" : "Add"} {type}</summary>
+                      <form className="mt-2 space-y-2" onSubmit={event => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        const value = String(new FormData(form).get("term") ?? "").trim();
+                        if (!value) return;
+                        onSaveTerm(type, value, item?.id);
+                        form.closest("details")?.removeAttribute("open");
+                      }}>
+                        <label>Enter only what the client confirmed. This saves a human-reviewed requirement. Questions stay open until you address them.
+                          <textarea className="mt-2 w-full rounded-lg bg-white p-2" name="term" required maxLength={500} defaultValue={item?.statement}/>
+                        </label>
+                        <button className="cursor-pointer rounded-lg bg-[var(--forest)] px-3 py-2 text-white">Confirm {type}</button>
+                      </form>
+                    </details>
+                  </div>
+                ))}
+              </section>;
+            })}
           </div>
 
           {/* Deliverables Checklist */}
@@ -159,14 +181,14 @@ export function BriefEditorPanel({
               <h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
                 Deliverables checklist
               </h3>
-              <span className="text-xs text-[var(--muted)]">
+              <span className="no-print text-xs text-[var(--muted)]">
                 Only confirmed mandatory scope enters this list
               </span>
             </div>
 
             {checklistItems.length === 0 ? (
               <p className="rounded-xl border border-dashed border-[var(--mist)] p-3.5 text-xs text-[var(--muted)]">
-                No confirmed deliverables yet. Review or confirm requirements in Step 1 first.
+                To be confirmed
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -186,6 +208,9 @@ export function BriefEditorPanel({
                         />
                         <span className={checked ? "text-[var(--muted)] line-through" : "text-[var(--ink)]"}>
                           {item.statement}
+                          {item.actor === "shared" && " (shared)"}
+                          {item.actor === "unspecified" && " (owner to be confirmed)"}
+                          {item.actor === "builder" && " (freelancer)"}
                           {item.provenance === "client_clarification" && (
                             <em className="ml-1.5 text-xs text-[var(--success-ink)]">(client reply)</em>
                           )}
@@ -210,13 +235,13 @@ export function BriefEditorPanel({
             <div className="rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)]/60 p-3.5">
               <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
                 <Wrench className="h-3.5 w-3.5 text-[var(--emerald)]" aria-hidden="true" />
-                Your deliverables ({brief.builderResponsibilities.length})
+                Freelancer responsibilities
               </div>
-              {brief.builderResponsibilities.length === 0 ? (
-                <p className="m-0 text-xs text-[var(--muted)]">To be confirmed</p>
+              {additionalTasks.length === 0 ? (
+                <p className="m-0 text-xs text-[var(--muted)]">{brief.builderResponsibilities.length ? "See assigned deliverables above." : "To be confirmed"}</p>
               ) : (
                 <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-[var(--ink)]">
-                  {brief.builderResponsibilities.map((r) => (
+                  {additionalTasks.map((r) => (
                     <li key={r.id}>{r.statement}</li>
                   ))}
                 </ul>
@@ -226,11 +251,11 @@ export function BriefEditorPanel({
             <div className="rounded-xl border border-[var(--mist-soft)] bg-[var(--canvas)]/60 p-3.5">
               <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
                 <UserCheck className="h-3.5 w-3.5 text-[var(--amber)]" aria-hidden="true" />
-                Client provides ({brief.clientResponsibilities.length})
+                Client tasks and resources
               </div>
               {brief.clientResponsibilities.length === 0 ? (
                 <p className="m-0 text-xs text-[var(--amber-ink)]">
-                  To be confirmed (copy, images, logo, approvals)
+                  To be confirmed
                 </p>
               ) : (
                 <ul className="m-0 list-disc space-y-1 pl-4 text-xs text-[var(--ink)]">
@@ -242,6 +267,14 @@ export function BriefEditorPanel({
             </div>
           </div>
 
+          {[
+            {title: "Constraints and dependencies", lines: brief.confirmedConstraints.map(c => c.statement)},
+            {title: "Third parties", lines: brief.thirdPartyResponsibilities.map(c => c.statement)},
+            {title: "Questions for the client", lines: brief.openIssues.map(i => i.question)},
+          ].map(({title, lines}) => lines.length > 0 && <section key={title}>
+            <h3 className="mb-2 text-sm font-semibold">{title}</h3>
+            <ul className="list-disc space-y-1 pl-4 text-sm">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+          </section>)}
           {brief.explicitExclusions.length > 0 && (
             <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5">
               <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
@@ -298,7 +331,7 @@ export function BriefEditorPanel({
             )}
           </div>
 
-          <div className="border-t border-[var(--mist-soft)] pt-4">
+          <div className={revision.freeformNotes.trim() ? "border-t border-[var(--mist-soft)] pt-4" : "no-print"}>
             <label htmlFor="brief-notes-input" className="no-print mb-1 block text-xs font-medium text-[var(--muted)]">
               Additional notes (included when copying or exporting)
             </label>
@@ -318,7 +351,6 @@ export function BriefEditorPanel({
             )}
           </div>
         </div>
-      )}
     </div>
   );
 }

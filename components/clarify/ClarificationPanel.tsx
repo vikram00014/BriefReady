@@ -144,6 +144,7 @@ export function ClarificationPanel({
       redactedText: string;
       segments: RedactionSegment[];
       includeContext: boolean;
+      context?: ReturnType<typeof clarificationContext>;
     }
   ) => {
     if (activeRequest.current) return;
@@ -169,11 +170,11 @@ export function ClarificationPanel({
           baseRevisionId: revision.revisionId,
           mode: params.mode,
           author: params.authorType,
-          targetIssueId: params.issueId,
+          targetIssueId: approved.includeContext ? params.issueId : undefined,
           sourceId,
           redactedClarificationText: approved.redactedText,
           category: revision.categoryOverride ?? revision.category,
-          ...(approved.includeContext ? params.context : { existingClaims: [], openIssues: [] }),
+          ...(approved.context ?? { existingClaims: [], openIssues: [] }),
         }),
       });
 
@@ -301,7 +302,7 @@ export function ClarificationPanel({
                 className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--forest)] px-3 text-xs font-semibold text-white hover:bg-[#195342]"
               >
                 <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                {isAnswering ? "Close" : "Answer question"}
+                {isAnswering ? "Close" : "Record an answer"}
               </button>
 
               <CopyButton
@@ -434,8 +435,8 @@ export function ClarificationPanel({
       <PrivacyShieldDialog
         open={pendingPrivacyRequest !== null}
         originalText={pendingPrivacyRequest?.text ?? ""}
-        title="Review clarification text before AI check"
-        contextPreview={pendingPrivacyRequest ? JSON.stringify(pendingPrivacyRequest.context, null, 2) : undefined}
+        title="Check your reply before sending"
+        contextPreview={pendingPrivacyRequest?.context}
         manualLabel="Save directly without AI"
         showManualButton={Boolean(pendingPrivacyRequest?.issueId)}
         onCancel={() => setPendingPrivacyRequest(null)}
@@ -536,22 +537,22 @@ export function ClarificationPanel({
               Questions to ask your client ({openIssues.length})
             </h2>
             <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">
-              Most important decisions first. Copy a ready-to-send message or enter the client&apos;s replies below.
+              Copy the top three questions or select the ones you want to send.
             </p>
           </div>
 
-          <CopyButton
+          {openIssues.length > 0 && <CopyButton
             variant="primary"
             size="sm"
-            label={selectedQuestionIds.size > 0 ? `Copy message (${selectedQuestionIds.size})` : "Copy client message"}
+            label={selectedQuestionIds.size > 0 ? `Copy message (${selectedQuestionIds.size})` : "Copy questions for client"}
             getText={() => buildClientQuestionsMessage(revision.projectTitle, revision.issues, selectedQuestionIds)}
             onCopyFailed={onCopyFailed}
-          />
+          />}
         </div>
 
         {openIssues.length === 0 ? (
           <div className="rounded-2xl border border-[var(--mist)] bg-[var(--success-bg)]/50 p-4 text-sm text-[var(--success-ink)]">
-            All open questions are settled. Head to <strong>Final brief</strong> to edit and copy.
+            All open questions are settled. Head to <strong>Project brief</strong> to edit and copy.
           </div>
         ) : (
           <ol className="m-0 list-none space-y-2.5 p-0">
@@ -573,7 +574,9 @@ export function ClarificationPanel({
       </section>
 
       {/* Scope changes (follow-up message review) */}
-      <section aria-labelledby="scope-changes-heading" className="card-surface p-5">
+      <details className="card-surface p-4">
+        <summary className="cursor-pointer font-semibold text-[var(--forest)]">Check a follow-up for extra work</summary>
+      <section aria-labelledby="scope-changes-heading" className="mt-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <div className="mt-0.5 rounded-lg bg-[var(--amber-bg)] p-1.5 text-[var(--amber-ink)]">
@@ -691,6 +694,7 @@ export function ClarificationPanel({
           </div>
         )}
       </section>
+      </details>
 
       {resolvedIssues.length > 0 && (
         <section aria-label="Answered questions" className="space-y-2">

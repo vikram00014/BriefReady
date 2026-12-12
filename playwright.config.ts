@@ -8,10 +8,10 @@ export default defineConfig({
   // Desktop engines share the host clipboard during real copy-and-paste checks.
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:3187",
+    baseURL: process.env.BRIEFREADY_TEST_URL || "http://127.0.0.1:3187",
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: process.env.BRIEFREADY_TEST_URL ? undefined : {
     command: "npm run start -- --hostname 127.0.0.1 --port 3187",
     url: "http://127.0.0.1:3187",
     reuseExistingServer: !process.env.CI,

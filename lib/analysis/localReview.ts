@@ -12,9 +12,10 @@ export function extractLocalCandidates(text: string, sourceId: string) {
     const vague = detectVagueTermInQuote(statement);
     let type: RequirementClaim["type"];
     if (/\b(?:budget|cost cap)\b|[$€£₹]\s*\d/i.test(statement)) type = "budget";
-    else if (/\b(?:deadline|launch|deliver(?:y)? by|due|within \d+ (?:days|weeks))\b/i.test(statement)) type = "timeline";
     else if (/\b(?:we|I) (?:already )?(?:have|own)\b/i.test(statement)) type = "dependency";
-    else if (/\b(?:we|I)\s+(?:already\s+(?:have|own|provided)|will|'ll)\s+(?:supply|provide|send|have|own)?\b/i.test(statement)) type = "responsibility";
+    else if (/\b(?:we|I|client)(?:\s+will|['’]ll)\s+(?:supply|provide|send|prepare|deliver|write|create|design|build|handle|manage|configure|approve)\b/i.test(statement)) type = "responsibility";
+    else if (/^(?:no |exclude |without )/i.test(statement)) type = "constraint";
+    else if (/\b(?:deadline|launch|deliver(?:y)? by|due|within \d+ (?:days|weeks))\b/i.test(statement)) type = "timeline";
     else if (/\b(?:build|create|design|include|add|deliver|edit|produce|prepare|need|pages?|screens?)\b/i.test(statement)) type = "deliverable";
     else if (/\b(?:exclude|without|no|optional|later)\b/i.test(statement)) type = "constraint";
     else if (/बनाओ|बनाएं|चाहिए|\b(?:banao|chahiye|design karo)\b/i.test(statement)) type = "deliverable";

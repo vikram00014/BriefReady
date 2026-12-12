@@ -78,10 +78,10 @@ export default function RootLayout({
               <strong className="font-semibold text-[var(--ink)]">BriefReady</strong> · No account required · You control your data
             </p>
             <div className="flex items-center gap-4">
-              <Link href="/about" className="text-[var(--muted)] hover:text-[var(--forest)]">
+              <Link href="/about" target="_blank" rel="noopener noreferrer" prefetch={false} className="text-[var(--muted)] hover:text-[var(--forest)]">
                 Privacy &amp; how it works
               </Link>
-              <Link href="/evaluation" className="text-[var(--muted)] hover:text-[var(--forest)]">
+              <Link href="/evaluation" target="_blank" rel="noopener noreferrer" prefetch={false} className="text-[var(--muted)] hover:text-[var(--forest)]">
                 Reliability &amp; testing
               </Link>
             </div>

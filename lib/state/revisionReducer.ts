@@ -213,6 +213,7 @@ export function editClaimInRevision(
 
     return {
       ...cl,
+      constraints: textChanged ? undefined : cl.constraints,
       statement: patch.statement !== undefined ? patch.statement.trim() : cl.statement,
       status: cl.provenance === "user_decision" ? "unclear" : status,
       modality: patch.modality ?? cl.modality,

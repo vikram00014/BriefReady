@@ -3,7 +3,6 @@
 import {
   AlertCircle,
   AlertOctagon,
-  ArrowRight,
   Check,
   CheckCircle2,
   CircleDashed,
@@ -34,7 +33,7 @@ import { MobileSourceSheet } from "@/components/review/MobileSourceSheet";
 import { SourcePane } from "@/components/review/SourcePane";
 import { CopyButton } from "@/components/ui/CopyButton";
 import type { ClarifyProposalResult } from "@/lib/ai/pipeline";
-import { exportBriefToMarkdown } from "@/lib/analysis/composer";
+import { buildClientQuestionsMessage, isConfirmed, suggestedTitle } from "@/lib/analysis/composer";
 import { computeReadiness } from "@/lib/analysis/readiness";
 import { buildPrioritizedIssues } from "@/lib/analysis/scopeGap";
 import { DEMO_PRESETS } from "@/lib/demo/presets";
@@ -70,7 +69,15 @@ import {
 import { cn, createId } from "@/lib/utils";
 
 type ActiveStage = "review" | "clarify" | "brief";
-type ClaimFilter = "all" | "confirmed" | "unclear" | "optional_excluded";
+const sections = ["Confirmed", "Unclear", "Missing", "Optional", "Excluded"] as const;
+type ClaimFilter = "All" | (typeof sections)[number];
+
+function sectionFor(claim: RequirementClaim): ClaimFilter {
+  if (claim.modality === "excluded") return "Excluded";
+  if (claim.modality === "optional" || claim.modality === "conditional") return "Optional";
+  if (claim.status === "missing") return "Missing";
+  return isConfirmed(claim) ? "Confirmed" : "Unclear";
+}
 
 export function BriefReadyWorkspace() {
   const [draftText, setDraftText] = useState("");
@@ -88,11 +95,13 @@ export function BriefReadyWorkspace() {
   const revision = history.present;
 
   const [activeStage, setActiveStage] = useState<ActiveStage>("review");
-  const [claimFilter, setClaimFilter] = useState<ClaimFilter>("all");
+  const [claimFilter, setClaimFilter] = useState<ClaimFilter>("All");
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [mobileSourceOpen, setMobileSourceOpen] = useState(false);
 
   const [editingClaimId, setEditingClaimId] = useState<string | null>(null);
+  const [editOwner, setEditOwner] = useState<RequirementClaim["actor"]>("unspecified");
+  const [editLevel, setEditLevel] = useState<RequirementClaim["modality"]>("mandatory");
   const [editDraft, setEditDraft] = useState("");
 
   const [showAddClaim, setShowAddClaim] = useState(false);
@@ -120,6 +129,17 @@ export function BriefReadyWorkspace() {
   useEffect(() => {
     void listSavedProjects().then(setSavedProjects);
   }, []);
+
+  const hasWork = Boolean(revision || draftText.trim());
+  useEffect(() => {
+    if (!hasWork) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [hasWork]);
 
   // Opt-in autosave only when user explicitly turns it on
   useEffect(() => {
@@ -151,6 +171,7 @@ export function BriefReadyWorkspace() {
     [activePresetId]
   );
 
+  const canReplaceDraft = () => !draftText.trim() || window.confirm("Replace the message you entered? Unsaved text will be lost.");
   const handleLoadFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > 100_000) {
@@ -164,6 +185,7 @@ export function BriefReadyWorkspace() {
         setInputError(`This file contains ${content.length} characters. Choose a section of up to ${MAX_SOURCE_LENGTH} characters to import.`);
         return;
       }
+      if (!canReplaceDraft()) return;
       setDraftText(content);
       setInputError(null);
       setActivePresetId(null);
@@ -192,6 +214,7 @@ export function BriefReadyWorkspace() {
       return;
     }
     const manualRev = createManualRevision(text);
+    manualRev.projectTitle = suggestedTitle(manualRev);
     setLocalReason(reason);
     setHistory({ past: [], present: manualRev, future: [], activeOperationId: null });
     setSelectedClaimId(null);
@@ -268,7 +291,7 @@ export function BriefReadyWorkspace() {
 
       setHistory({
         past: [],
-        present: hydrated,
+        present: { ...hydrated, projectTitle: suggestedTitle(hydrated) },
         future: [],
         activeOperationId: operationId,
       });
@@ -367,24 +390,8 @@ export function BriefReadyWorkspace() {
     setTimeout(() => setSaveFeedback(null), 2200);
   };
 
-  const filteredClaims = useMemo(() => {
-    if (!revision) return [];
-    const list = revision.claims.filter((c) => {
-      if (claimFilter === "all") return true;
-      if (claimFilter === "confirmed") return c.status === "confirmed" && c.modality !== "excluded";
-      if (claimFilter === "unclear")
-        return c.status === "unclear" && c.modality !== "optional" && c.modality !== "conditional";
-      return c.modality === "optional" || c.modality === "conditional" || c.modality === "excluded";
-    });
-    const rank = (c: RequirementClaim): number => {
-      if (c.verificationState === "contradicted") return 0;
-      if (c.status === "confirmed" && c.modality === "mandatory") return 1;
-      if (c.status === "unclear" && c.modality === "mandatory") return 2;
-      if (c.modality === "optional" || c.modality === "conditional") return 3;
-      return 4;
-    };
-    return [...list].sort((a, b) => rank(a) - rank(b));
-  }, [revision, claimFilter]);
+  const missing = revision?.issues.filter(issue => issue.state === "open" && issue.kind === "missing_decision") ?? [];
+  const openQuestions = revision?.issues.filter(issue => issue.state === "open") ?? [];
 
   const presetIcon = (kind: "website" | "store" | "mobile") => {
     if (kind === "website") return <Globe className="h-4 w-4 text-[var(--emerald)]" aria-hidden="true" />;
@@ -433,14 +440,12 @@ export function BriefReadyWorkspace() {
       {!revision && (
         <div className="mx-auto max-w-3xl space-y-7 pt-2 sm:pt-4">
           <div className="space-y-2.5 text-center">
-            <span className="inline-flex items-center rounded-full border border-[var(--mist)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--emerald)] shadow-2xs">
-              Start every project with clarity.
-            </span>
-            <h1 className="font-display m-0 text-4xl font-semibold text-[var(--forest)] sm:text-[2.85rem]">
-              Know what your client really wants.
+
+            <h1 className="font-display m-0 text-balance text-4xl font-semibold text-[var(--forest)] sm:text-[2.85rem]">
+              Turn a client message into a project brief.
             </h1>
             <p className="mx-auto max-w-xl text-sm text-[var(--muted)] sm:text-base">
-              Turn messy client messages into clear requirements, actionable questions and a professional project brief.
+              See what’s agreed, what’s missing and what to ask before you quote.
             </p>
           </div>
 
@@ -461,6 +466,7 @@ export function BriefReadyWorkspace() {
                 />
                 <button
                   type="button"
+                  disabled={isAnalyzing}
                   onClick={() => fileInputRef.current?.click()}
                   className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
@@ -484,9 +490,11 @@ export function BriefReadyWorkspace() {
 
             <textarea
               id={inputId}
-              rows={6}
+              rows={4}
+              disabled={isAnalyzing}
               value={draftText}
               onChange={(e) => {
+                setActivePresetId(null);
                 setDraftText(e.target.value);
                 if (inputError) setInputError(null);
               }}
@@ -498,7 +506,7 @@ export function BriefReadyWorkspace() {
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
               <span id="intake-privacy-note" className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-[var(--emerald)]" aria-hidden="true" />
-                Review sensitive details before analysis.
+                You’ll see what goes to Gemini before sending.
               </span>
               {draftText.length > 0 && (
                 <span className="font-mono text-[11px]">
@@ -562,7 +570,7 @@ export function BriefReadyWorkspace() {
                   className="pressable inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--forest)] px-5 text-sm font-semibold text-white shadow-xs hover:bg-[#195342] disabled:opacity-50 sm:w-auto"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  {isAnalyzing ? "Reviewing..." : "Review project request"}
+                  {isAnalyzing ? "Reviewing..." : "Create project brief"}
                 </button>
 
                 <button
@@ -571,7 +579,7 @@ export function BriefReadyWorkspace() {
                   onClick={startManualReview}
                   className="pressable inline-flex min-h-9 cursor-pointer items-center px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-50"
                 >
-                  Or review manually without AI
+                  Review privately without AI
                 </button>
               </div>
 
@@ -579,6 +587,7 @@ export function BriefReadyWorkspace() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (!canReplaceDraft()) return;
                     setDraftText("");
                     setActivePresetId(null);
                     setApiError(null);
@@ -591,6 +600,7 @@ export function BriefReadyWorkspace() {
             </div>
           </section>
 
+          <fieldset disabled={isAnalyzing} className="min-w-0 space-y-6">
           {/* Saved local projects drawer */}
           {showSavedDrawer && savedProjects.length > 0 && (
             <section aria-label="My saved projects" className="card-surface p-5">
@@ -629,6 +639,8 @@ export function BriefReadyWorkspace() {
                       <button
                         type="button"
                         onClick={() => {
+                          if (!canReplaceDraft()) return;
+                          setLocalReason("");
                           setHistory({
                             past: [],
                             present: entry.revision,
@@ -661,6 +673,16 @@ export function BriefReadyWorkspace() {
             </section>
           )}
 
+          <div className="grid gap-3 rounded-2xl border border-[var(--mist)] bg-[var(--surface)] p-4 text-sm sm:grid-cols-2">
+            <div><strong className="text-[var(--muted)]">Client message</strong>
+              <p className="mt-2 font-display text-xl text-[var(--forest)]">“Build a modern website quickly.”</p>
+            </div>
+            <div className="space-y-1"><strong className="text-[var(--forest)]">Example brief</strong>
+              <p>Website requested. Style and deadline need clarification.</p>
+              <p className="text-[var(--muted)]">Ask which pages to include and when the site should go live.</p>
+            </div>
+          </div>
+
           {/* Explore an example — clean, realistic project types */}
           <section aria-labelledby="examples-heading" className="space-y-3">
             <h2 id="examples-heading" className="m-0 text-xs font-semibold text-[var(--muted)]">
@@ -668,6 +690,7 @@ export function BriefReadyWorkspace() {
             </h2>
             <button type="button" className="pressable text-sm font-semibold text-[var(--forest)] underline"
               onClick={() => {
+                if (!canReplaceDraft()) return;
                 const sample = DEMO_PRESETS[0]!;
                 setActivePresetId(sample.id);
                 openLocalReview(sample.requestText, "Sample walkthrough · Suggestions generated on this device.");
@@ -678,6 +701,7 @@ export function BriefReadyWorkspace() {
                   key={preset.id}
                   type="button"
                   onClick={() => {
+                    if (!canReplaceDraft()) return;
                     setDraftText(preset.requestText);
                     setActivePresetId(preset.id);
                     setInputError(null);
@@ -694,7 +718,7 @@ export function BriefReadyWorkspace() {
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-subtle)]">
                       {presetIcon(preset.icon)}
                     </span>
-                    <span className="text-xs font-medium text-[var(--emerald)]">Try example →</span>
+                    <span className="text-xs font-medium text-[var(--emerald)]">Use request →</span>
                   </div>
                   <span className="mt-3 text-sm font-semibold text-[var(--ink)]">{preset.label}</span>
                   <span className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{preset.subtitle}</span>
@@ -702,6 +726,7 @@ export function BriefReadyWorkspace() {
               ))}
             </div>
           </section>
+          </fieldset>
         </div>
       )}
 
@@ -749,7 +774,7 @@ export function BriefReadyWorkspace() {
                     </option>
                   ))}
                 </select>
-                <span>· {revision.changeSummary}</span>
+
               </div>
             </div>
 
@@ -785,55 +810,53 @@ export function BriefReadyWorkspace() {
                 {saveFeedback ?? (autosaveEnabled ? "Autosaving" : "Save draft")}
               </button>
 
-              <CopyButton
-                variant="primary"
-                size="sm"
-                label="Copy brief"
-                getText={() => exportBriefToMarkdown(revision)}
-                onCopyFailed={setFallbackCopyText}
-              />
-
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (!window.confirm("Start a new project? Any unsaved work in this review will be lost.")) return;
+                  if (autosaveEnabled) await handleSaveLocally();
                   setHistory(INITIAL_HISTORY_STATE);
+                  setDraftText("");
+                  setActivePresetId(null);
+                  setClaimFilter("All");
+                  setEditingClaimId(null);
+                  setShowAddClaim(false);
+                  setNewClaimText("");
+                  setNewClaimQuote("");
+                  setFallbackCopyText(null);
+                  setActiveStage("review");
                   setSelectedClaimId(null);
                   setApiError(null);
                   setAutosaveEnabled(false);
                   setTabOnly(false);
+                  setSaveFeedback(null);
                   setLocalReason("");
                 }}
                 className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                New
+                New project
               </button>
             </div>
           </div>
 
-          {tabOnly && <p role="status">Persistent storage is unavailable. This draft stays in this tab until you reload or close it. Export a copy to keep it.</p>}
-          {revision.metadata && revision.metadata.mode !== "manual" && <p role="status" className="text-sm text-[var(--muted)]">
-            {revision.metadata.mode === "ai_partial" ? "Some verification decisions are missing. Review those claims before confirming them." :
-              revision.metadata.mode === "ai_unverified" ? "AI extraction completed without semantic verification." : "Semantic checks completed for eligible claims."}
-          </p>}
-          {localReason && revision.metadata?.mode === "manual" && <p role="status">{localReason}</p>}
+          {tabOnly && <p role="status" className="no-print">Persistent storage is unavailable. This draft stays in this tab until you reload or close it. Export a copy to keep it.</p>}
+          {revision.metadata?.mode === "ai_partial" && <p role="status" className="no-print text-sm">Some items could not be verified. Check the unclear items before quoting.</p>}
+          {revision.metadata?.mode === "ai_unverified" && <p role="status" className="no-print text-sm">AI suggestions need your review. Verification was unavailable.</p>}
+          {localReason && revision.metadata?.mode === "manual" && <p role="status" className="no-print">{localReason}</p>}
           {/* 3-Stage Stepper Bar: 1. Review -> 2. Clarify -> 3. Final brief */}
           <div className="no-print flex flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
               aria-label="Project review stages"
-              className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-1 sm:max-w-lg"
+              className="grid w-full min-w-0 grid-cols-3 gap-1 rounded-xl border border-[var(--mist)] bg-[var(--surface-subtle)] p-1 sm:max-w-xl"
             >
               {(
                 [
-                  { id: "review", step: "1", label: "Review", count: revision.claims.length },
-                  {
-                    id: "clarify",
-                    step: "2",
-                    label: "Clarify",
-                    count: revision.issues.filter((i) => i.state === "open").length,
-                  },
-                  { id: "brief", step: "3", label: "Final brief" },
+                  { id: "review", label: "Requirements" },
+                  { id: "clarify", label: "Client questions" },
+                  { id: "brief", label: "Project brief" },
+
                 ] as const
               ).map((tab) => {
                 const selected = activeStage === tab.id;
@@ -857,7 +880,7 @@ export function BriefReadyWorkspace() {
                     aria-selected={selected}
                     onClick={() => setActiveStage(tab.id)}
                     className={cn(
-                      "relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:text-sm",
+                      "relative flex flex-1 cursor-pointer items-center justify-center min-w-0 rounded-lg px-0.5 py-2 text-[11px] font-semibold transition-colors sm:text-sm",
                       selected ? "text-[var(--forest)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                     )}
                   >
@@ -868,44 +891,26 @@ export function BriefReadyWorkspace() {
                         className="absolute inset-0 rounded-lg bg-[var(--surface)] shadow-xs ring-1 ring-[var(--mist-soft)]"
                       />
                     )}
-                    <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold",
-                          selected
-                            ? "bg-[var(--forest)] text-white"
-                            : "bg-[var(--mist)]/70 text-[var(--muted)]"
-                        )}
-                      >
-                        {tab.step}
-                      </span>
-                      <span>{tab.label}</span>
-                      {"count" in tab && (
-                        <span className="text-[11px] font-normal text-[var(--muted)]">({tab.count})</span>
-                      )}
-                    </span>
+                    <span className="relative z-10">{tab.label}</span>
+
                   </button>
                 );
               })}
             </div>
 
-            {activeStage !== "brief" && (
-              <button
-                type="button"
-                onClick={() => setActiveStage(activeStage === "review" ? "clarify" : "brief")}
-                className="pressable inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--forest)] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#195342]"
-              >
-                {activeStage === "review" ? "Continue to client questions" : "Open final brief"}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+            {activeStage === "review" && openQuestions.length > 0 && (
+              <CopyButton variant="primary" size="sm" label="Copy questions for client"
+                getText={() => buildClientQuestionsMessage(revision.projectTitle, revision.issues)}
+                onCopyFailed={setFallbackCopyText} />
             )}
+
           </div>
 
           {/* Two-column Desktop Layout (Original message left, active stage right) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 print:block">
             <aside
               aria-label="Original source and evidence"
-              className="no-print hidden lg:col-span-5 lg:block"
+              className={activeStage === "brief" ? "hidden" : "no-print hidden lg:col-span-5 lg:block"}
             >
               <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto pr-1">
                 <SourcePane
@@ -917,40 +922,30 @@ export function BriefReadyWorkspace() {
               </div>
             </aside>
 
-            <div role="tabpanel" id="stage-panel" aria-labelledby={`stage-${activeStage}`} className="space-y-4 lg:col-span-7 print:w-full">
-              <div className="no-print">
-                <ReadinessCard
-                  readiness={readiness}
-                  onJumpToClarify={activeStage !== "clarify" ? () => setActiveStage("clarify") : undefined}
-                />
-              </div>
+            <div role="tabpanel" id="stage-panel" aria-labelledby={`stage-${activeStage}`} className={cn("min-w-0 space-y-4 print:w-full", activeStage === "brief" ? "lg:col-span-10 lg:col-start-2" : "lg:col-span-7")}>
+              {activeStage === "review" && readiness.contradictionCount > 0 &&
+                <p role="alert" className="rounded-xl bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger-ink)]">Conflicting instructions need a client decision before you quote.</p>}
 
               {/* STAGE 1: REVIEW */}
               {activeStage === "review" && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter requirements">
-                      {(
-                        [
-                          { id: "all", label: "All" },
-                          { id: "confirmed", label: "Confirmed" },
-                          { id: "unclear", label: "Unclear" },
-                          { id: "optional_excluded", label: "Optional & excluded" },
-                        ] as const
-                      ).map((f) => (
+                      {(["All", ...sections] as const).map(filter => (
+
                         <button
-                          key={f.id}
+                          key={filter}
                           type="button"
-                          aria-pressed={claimFilter === f.id}
-                          onClick={() => setClaimFilter(f.id)}
+                          aria-pressed={claimFilter === filter}
+                          onClick={() => setClaimFilter(filter)}
                           className={cn(
                             "pressable min-h-8 cursor-pointer rounded-full border px-3 text-xs font-medium",
-                            claimFilter === f.id
+                            claimFilter === filter
                               ? "border-[var(--forest)] bg-[var(--forest)] text-white"
                               : "border-[var(--mist)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)]"
                           )}
                         >
-                          {f.label}
+                          {filter}
                         </button>
                       ))}
                     </div>
@@ -1079,13 +1074,23 @@ export function BriefReadyWorkspace() {
                     </div>
                   )}
 
-                  {filteredClaims.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[var(--mist)] bg-[var(--surface)] p-6 text-center text-sm text-[var(--muted)]">
-                      No items in this filter. Switch filters or click <strong>Add item</strong>.
-                    </div>
-                  ) : (
-                    <ul className="m-0 list-none space-y-2.5 p-0">
-                      {filteredClaims.map((claim) => {
+                  {sections.map(section => {
+                    if (claimFilter !== "All" && claimFilter !== section) return null;
+                    const items = revision.claims.filter(claim => sectionFor(claim) === section);
+                    const questions = section === "Missing" ? missing : [];
+                    if (!items.length && (section === "Optional" || section === "Excluded") && claimFilter === "All") return null;
+                    return (
+                    <section key={section} className="space-y-2 pt-2">
+                      <h2 className="font-display text-xl text-[var(--forest)]">{section}</h2>
+                      {items.length + questions.length === 0 && (
+                        <p className="text-sm text-[var(--muted)]">{section === "Confirmed" ? "Confirm an item to include it in your brief." : "No items here."}</p>
+                      )}
+                      {questions.length > 0 && <ul className="space-y-2 rounded-xl bg-[var(--surface)] p-4 text-sm">
+                        {questions.map(issue => <li key={issue.id}>{issue.question}</li>)}
+                      </ul>}
+                      <ul className="m-0 list-none space-y-2.5 p-0">
+                      {items.map((claim) => {
+
                         const isSelected = activeClaim?.id === claim.id;
                         const ev = claim.evidenceIds[0] ? revision.evidence[claim.evidenceIds[0]] : null;
                         const isEditing = editingClaimId === claim.id;
@@ -1103,7 +1108,7 @@ export function BriefReadyWorkspace() {
                                   icon: <CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />,
                                   cls: "bg-[var(--neutral-bg)] text-[var(--neutral-ink)]",
                                 }
-                              : claim.status === "confirmed"
+                              : isConfirmed(claim)
                                 ? {
                                     label: "Confirmed",
                                     icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />,
@@ -1128,8 +1133,11 @@ export function BriefReadyWorkspace() {
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <button
                                 type="button"
-                                onClick={() => setSelectedClaimId(claim.id)}
-                                className="flex flex-1 cursor-pointer flex-col items-start text-left"
+                                onClick={() => {
+                                  setSelectedClaimId(claim.id);
+                                  if (window.matchMedia("(max-width: 1023px)").matches) setMobileSourceOpen(true);
+                                }}
+                                className="flex min-w-0 flex-1 cursor-pointer flex-col items-start text-left [overflow-wrap:anywhere]"
                               >
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
@@ -1143,9 +1151,9 @@ export function BriefReadyWorkspace() {
                                       {claim.modality}
                                     </span>
                                   )}
-                                  {claim.actor === "client" && (
+                                  {claim.actor !== "unspecified" && (
                                     <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
-                                      Client provides
+                                      {{client: "Client", third_party: "Third party", builder: "Builder", shared: "Shared"}[claim.actor]}
                                     </span>
                                   )}
                                   {claim.provenance === "client_clarification" && (
@@ -1164,17 +1172,15 @@ export function BriefReadyWorkspace() {
                                   {claim.statement}
                                 </p>
 
-                                {ev && (
-                                  <p className="mt-1 mb-0 text-xs text-[var(--muted)]">
-                                    &ldquo;{ev.quote}&rdquo;
-                                    {" · " + ({
-                                      exact_and_supported: "Source verified", exact_only_unverified: "Local suggestion",
+                                <p className="mt-1 mb-0 text-xs text-[var(--muted)]">
+                                    {ev && ev.occurrenceState !== "not_found" && <span>“{ev.quote}” · </span>}
+                                    {({
+                                      exact_and_supported: "AI checked against source", exact_only_unverified: revision.metadata?.mode === "manual" ? "Local suggestion" : "Quote matched · meaning unchecked",
                                       insufficient_support: "Insufficient evidence", contradicted: "Conflicting evidence",
                                       verifier_unavailable: "Verification unavailable", stale_after_edit: "Edited · check again",
                                       manually_attested: claim.provenance === "user_decision" ? "Pending client confirmation" : "Human reviewed"
                                     }[claim.verificationState])}
                                   </p>
-                                )}
 
                                 {claim.ambiguityReason && (
                                   <p className="mt-1.5 mb-0 text-xs text-[var(--amber-ink)]">{claim.ambiguityReason}</p>
@@ -1200,15 +1206,16 @@ export function BriefReadyWorkspace() {
                                   onClick={() => {
                                     setEditingClaimId(isEditing ? null : claim.id);
                                     setEditDraft(claim.statement);
+                                    setEditOwner(claim.actor);
+                                    setEditLevel(claim.modality);
                                   }}
                                   className="pressable inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--mist-soft)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
 
-                                {claim.status !== "confirmed" &&
-                                  claim.modality !== "optional" &&
-                                  claim.modality !== "conditional" &&
+                                {!isConfirmed(claim) &&
+                                  claim.contradictionIds.length === 0 && claim.verificationState !== "contradicted" &&
                                   claim.provenance !== "user_decision" && (
                                     <button
                                       type="button"
@@ -1223,14 +1230,14 @@ export function BriefReadyWorkspace() {
                                       className="pressable inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--success-ink)] hover:bg-[var(--success-bg)]/50"
                                     >
                                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Confirm
+                                      {["optional", "conditional"].includes(claim.modality) ? "Keep as idea" : "Confirm"}
                                     </button>
                                   )}
                               </div>
                             </div>
 
                             {isEditing && (
-                              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--mist-soft)] pt-3 sm:flex-row">
+                              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--mist-soft)] pt-3">
                                 <label htmlFor={`edit-${claim.id}`} className="visually-hidden">
                                   Edit requirement text
                                 </label>
@@ -1241,14 +1248,37 @@ export function BriefReadyWorkspace() {
                                   onChange={(e) => setEditDraft(e.target.value)}
                                   className="min-h-9 flex-1 rounded-lg border border-[var(--mist)] bg-[var(--canvas)] px-3 text-sm"
                                 />
+                                <div className="grid grid-cols-2 gap-2 text-sm">
+                                  <label>Owner
+                                    <select className="block w-full rounded-lg border border-[var(--mist)] p-2" value={editOwner}
+                                      onChange={event => setEditOwner(event.target.value as RequirementClaim["actor"])}>
+                                      <option value="unspecified">Unspecified</option>
+                                      <option value="builder">Your team</option>
+                                      <option value="client">Client</option>
+                                      <option value="shared">Shared</option>
+                                      <option value="third_party">Third party</option>
+                                    </select>
+                                  </label>
+                                  <label>Commitment
+                                    <select className="block w-full rounded-lg border border-[var(--mist)] p-2" value={editLevel}
+                                      onChange={event => setEditLevel(event.target.value as RequirementClaim["modality"])}>
+                                      <option value="mandatory">Required</option>
+                                      <option value="optional">Optional</option>
+                                      <option value="conditional">Conditional</option>
+                                      <option value="excluded">Excluded</option>
+                                    </select>
+                                  </label>
+                                </div>
+                                <p className="text-xs">After a change, review the item again before including it in the brief.</p>
                                 <div className="flex gap-1.5">
                                   <button
                                     type="button"
                                     onClick={() => {
                                       if (!editDraft.trim()) return;
                                       updateCurrentRevision((rev) =>
-                                        editClaimInRevision(rev, claim.id, { statement: editDraft })
+                                        editClaimInRevision(rev, claim.id, { statement: editDraft, actor: editOwner, modality: editLevel })
                                       );
+                                      setClaimFilter("All");
                                       setEditingClaimId(null);
                                     }}
                                     className="pressable min-h-9 cursor-pointer rounded-lg bg-[var(--forest)] px-3 text-xs font-semibold text-white"
@@ -1268,13 +1298,20 @@ export function BriefReadyWorkspace() {
                           </li>
                         );
                       })}
-                    </ul>
-                  )}
+                      </ul>
+                    </section>
+                    );
+                  })}
+                  <details className="no-print rounded-xl border border-[var(--mist)] p-3">
+                    <summary className="cursor-pointer text-sm font-medium">What still affects the estimate?</summary>
+                    <ReadinessCard readiness={readiness} onJumpToClarify={() => setActiveStage("clarify")} />
+                  </details>
+
                 </div>
               )}
 
               {/* STAGE 2: CLARIFY */}
-              {activeStage === "clarify" && (
+              <div hidden={activeStage !== "clarify"} className="no-print">
                 <ClarificationPanel
                   revision={revision}
                   suggestedFollowUpDemo={activePreset?.suggestedFollowUp}
@@ -1303,28 +1340,19 @@ export function BriefReadyWorkspace() {
                     }));
                   }}
                 />
-              )}
+              </div>
 
               {/* STAGE 3: FINAL BRIEF */}
-              {activeStage === "brief" && (
+              <div hidden={activeStage !== "brief"}>
                 <BriefEditorPanel
                   revision={revision}
                   onCopyFailed={setFallbackCopyText}
-                  onUpdateTitle={(title) =>
-                    setHistory((prev) =>
-                      prev.present ? { ...prev, present: { ...prev.present, projectTitle: title } } : prev
-                    )
-                  }
-                  onUpdateSummary={(summary) =>
-                    setHistory((prev) =>
-                      prev.present ? { ...prev, present: { ...prev.present, projectSummary: summary, summaryEdited: true } } : prev
-                    )
-                  }
-                  onUpdateNotes={(notes) =>
-                    setHistory((prev) =>
-                      prev.present ? { ...prev, present: { ...prev.present, freeformNotes: notes } } : prev
-                    )
-                  }
+                  onSaveTerm={(type, statement, id) => updateCurrentRevision(rev => id
+                    ? editClaimInRevision(rev, id, {statement, status: "confirmed", attestManually: true})
+                    : addManualClaimToRevision(rev, {statement, type, modality: "mandatory", actor: "unspecified", provenance: "original_client"}))}
+                  onUpdateTitle={title => updateCurrentRevision(rev => ({...rev, projectTitle: title}))}
+                  onUpdateSummary={summary => updateCurrentRevision(rev => ({...rev, projectSummary: summary, summaryEdited: true}))}
+                  onUpdateNotes={notes => updateCurrentRevision(rev => ({...rev, freeformNotes: notes}))}
                   onToggleChecklistItem={(claimId) =>
                     updateCurrentRevision((rev) => ({
                       ...rev,
@@ -1337,11 +1365,12 @@ export function BriefReadyWorkspace() {
                   }
                   onSelectClaim={(claimId) => {
                     setSelectedClaimId(claimId);
+                    setClaimFilter("All");
                     setActiveStage("review");
                     if (window.innerWidth < 1024) setMobileSourceOpen(true);
                   }}
                 />
-              )}
+              </div>
             </div>
           </div>
         </div>

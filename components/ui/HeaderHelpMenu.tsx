@@ -49,7 +49,7 @@ export function HeaderHelpMenu() {
           className="absolute right-0 mt-1.5 w-60 rounded-xl border border-[var(--mist)] bg-[var(--surface)] p-1.5 shadow-lg"
         >
           <Link
-            href="/about"
+            href="/about" target="_blank" rel="noopener noreferrer" prefetch={false}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left no-underline hover:bg-[var(--surface-subtle)]"
@@ -61,7 +61,7 @@ export function HeaderHelpMenu() {
             </span>
           </Link>
           <Link
-            href="/evaluation"
+            href="/evaluation" target="_blank" rel="noopener noreferrer" prefetch={false}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left no-underline hover:bg-[var(--surface-subtle)]"

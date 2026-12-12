@@ -22,3 +22,17 @@ export async function readRequestBody(request: Request): Promise<string | null> 
     reader.releaseLock();
   }
 }
+
+// Next may normalize 127.0.0.1 to localhost in request.url. Require the actual
+// browser Origin to match Host, including its port, even in that case.
+export function isSameOriginRequest(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin === null) return true;
+  const url = new URL(request.url);
+  const host = request.headers.get("host");
+  if (host && origin !== url.protocol + "//" + host) return false;
+  if (origin === url.origin) return true;
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return false;
+  return ["localhost", "127.0.0.1", "[::1]"].some(name =>
+    host === name + (url.port ? ":" + url.port : ""));
+}

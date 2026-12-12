@@ -56,3 +56,19 @@ The clean release engine installation passed npm audit with zero reported adviso
 The final 15-case starter run on `dd3fc2f` returned 15 valid revisions, 56/56 exact confirmed-claim citations, 29/29 scripted objectives and zero matches on 13 optional/excluded scope traps. Median pipeline latency was 3.86 s and p95 was 7.13 s. The original starter run (58/58 citations) and all ten original external cases remain in the repository.
 
 The Windows acceptance run passed lint, TypeScript, production build, 47 unit/integration checks and 17 browser checks. The WebKit copy of the Chrome-only accessibility scan was intentionally skipped. Browser coverage includes a real masked clarification request capture, file import and Markdown download. The live suites ran separately with genuine provider calls.
+
+## Interface follow-up on 12 December
+
+The comparison above remains the measured engine run. The following changes build on public release fe7eba9. Browser coverage is automated. No independent participant timing or universal accessibility claim is implied.
+
+| Priority and location | Reproduction and cause | Correction and evidence |
+| --- | --- | --- |
+| High · PrivacyShieldDialog and ClarificationPanel | Preview a reply. Serialized JSON made the included earlier wording difficult to inspect. | A readable list uses the approved snapshot. The workflow test compares rendered claims and questions against the captured POST and checks manual masking and context opt-out. |
+| High · composer and BriefEditorPanel | Assign a feature to the client or a third party. The old feature filter ignored the owner. | Client and external tasks stay outside the freelancer checklist. Unit coverage checks both. The mobile workflow changes ownership, checks that verification expires and inspects Markdown after review. |
+| High · requestBody and API routes | Run Next on 127.0.0.1. Framework URL normalization caused a 403 on the same browser origin. | Match the browser Host including port and allow only loopback normalization. Integration tests reject unrelated origins and changed ports. Live local analysis and two follow-ups returned 200. |
+| High · BriefReadyWorkspace | Start over, replace a typed request or follow Help. Unmounted panels and immediate reset risked losing edits. | Confirm replacement and reset, keep answer fields across tabs, open help separately and warn on unload. Workflow and resilience checks exercise cancellation, draft deletion, keyboard use and blocked storage. Unsubmitted forms are not saved in drafts. |
+| Medium · composer and revisionReducer | Print from preview, edit a numeric term or copy the document. Preview clipping, stale constraints and internal revision IDs compromised handoff. | Print uses the document, edits clear stale structured bounds and the export omits internal IDs. Workflow checks budget undo/redo and print visibility. |
+| Medium · localReview | Enter “We’ll design the checkout. No shipping at launch.” The parser missed contractions and confused launch exclusions with dates. | Local regression checks client ownership, exclusion and no automatic promotion. |
+| Medium · evaluation | Open reliability. Development and external scores were difficult to distinguish. | External strict precision, owner accuracy, completion, recall and timing appear first with engine provenance. Development comparisons remain expandable. |
+
+For browser reproduction run the commands in README. The five widths are 320, 390, 768, 1024 and 1440 CSS pixels. Tests cover separate website, shop, app, design and editing requests after loading the page. The parser can split a single task into related suggestions and may miss implicit ownership. Review the source and correct the owner before confirming.

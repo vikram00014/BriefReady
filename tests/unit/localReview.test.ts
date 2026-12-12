@@ -21,6 +21,13 @@ describe("on-device scope suggestions", () => {
     expect(Object.values(hydrated.evidence)[0]?.representation).toBe("redacted");
   });
 
+  it("keeps client work and exclusions out of the freelancer checklist", () => {
+    const review = createManualRevision("We’ll design the checkout. No shipping at launch. Build a store.");
+    expect(review.claims[0]).toMatchObject({type: "responsibility", actor: "client"});
+    expect(review.claims[1]).toMatchObject({type: "constraint", modality: "excluded"});
+    expect(composeBrief(review).confirmedDeliverables).toEqual([]);
+  });
+
   it("records existing client assets as client-owned and ignores freelancer recruitment", () => {
     const review = createManualRevision("We already have a script. We are looking for an editor. Please edit a 30-second video.");
     expect(review.claims.map(c => c.statement)).toEqual(["We already have a script.", "Please edit a 30-second video."]);

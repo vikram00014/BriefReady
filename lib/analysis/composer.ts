@@ -13,6 +13,7 @@ export interface ComposedBrief {
   budgetText: string;
   builderResponsibilities: RequirementClaim[];
   clientResponsibilities: RequirementClaim[];
+  thirdPartyResponsibilities: RequirementClaim[];
   acceptanceCriteria: RequirementClaim[];
   optionalOrConditional: RequirementClaim[];
   userDecisions: RequirementClaim[];
@@ -48,6 +49,16 @@ export function isConfirmed(c: RequirementClaim): boolean {
     (c.verificationState === "exact_and_supported" || c.verificationState === "manually_attested");
 }
 
+export function suggestedTitle(revision: ProjectRevision) {
+  const subject = revision.claims.find(claim => isConfirmed(claim) && claim.modality === "mandatory" &&
+    (claim.type === "deliverable" || claim.type === "objective") &&
+    claim.actor !== "client" && claim.actor !== "third_party" && claim.statement.length <= 90);
+  const fallback = DOMAIN_PROFILES[revision.categoryOverride ?? revision.category].label;
+  if (!subject) return fallback + " brief";
+  const title = subject.statement.replace(/^(?:please )?(?:build|create|design|deliver|develop|produce) (?:an? |the )?/i, "").replace(/[.!]+$/, "");
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
 export function composeBrief(revision: ProjectRevision): ComposedBrief {
   const activeCategory = revision.categoryOverride ?? revision.category;
   const categoryLabel = DOMAIN_PROFILES[activeCategory]?.label ?? "Digital Project";
@@ -57,22 +68,26 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
 
   const explicitExclusions = confirmed.filter((c) => c.modality === "excluded");
   const optionalOrConditional = revision.claims.filter(
-    (c) => c.modality === "optional" || c.modality === "conditional"
+    (c) => (c.modality === "optional" || c.modality === "conditional") &&
+      c.provenance !== "user_decision" && !c.contradictionIds.length &&
+      ["exact_and_supported", "manually_attested"].includes(c.verificationState)
   );
 
+  const objectives = confirmed.filter(c => c.type === "objective" && c.modality === "mandatory" &&
+    c.actor !== "client" && c.actor !== "third_party");
   const confirmedDeliverables = confirmed.filter(
     (c) =>
       c.modality === "mandatory" &&
-      (c.type === "deliverable" || c.type === "objective") &&
+      c.type === "deliverable" &&
       c.actor !== "client" && c.actor !== "third_party"
   );
 
   const confirmedFunctionality = confirmed.filter(
-    (c) => c.modality === "mandatory" && (c.type === "functional" || c.type === "non_functional")
+    (c) => c.modality === "mandatory" && c.actor !== "client" && c.actor !== "third_party" && (c.type === "functional" || c.type === "non_functional")
   );
 
   const confirmedConstraints = confirmed.filter(
-    (c) => c.modality === "mandatory" && (c.type === "constraint" || c.type === "dependency")
+    (c) => c.modality === "mandatory" && (c.type === "constraint" || (c.type === "dependency" && !["client","third_party","shared"].includes(c.actor)))
   );
 
   const timelineClaims = confirmed.filter((c) => c.type === "timeline" && c.modality === "mandatory");
@@ -96,7 +111,11 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
   );
 
   const clientResponsibilities = confirmed.filter(
-    (c) => c.modality === "mandatory" && c.type === "responsibility" && (c.actor === "client" || c.actor === "shared")
+    (c) => c.modality === "mandatory" && (c.actor === "client" || c.actor === "shared") &&
+      ["dependency", "responsibility", "deliverable", "objective", "functional", "non_functional"].includes(c.type)
+  );
+  const thirdPartyResponsibilities = confirmed.filter(
+    c => c.modality === "mandatory" && c.actor === "third_party"
   );
 
   const acceptanceCriteria = confirmed.filter((c) => c.type === "acceptance" && c.modality === "mandatory");
@@ -104,9 +123,9 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
   const resolvedIssues = revision.issues.filter((i) => i.state === "resolved");
 
   return {
-    title: revision.projectTitle,
+    title: revision.projectTitle.trim() || suggestedTitle(revision),
     categoryLabel,
-    overview: revision.summaryEdited ? revision.projectSummary : confirmed.filter(c => c.modality === "mandatory" && ["objective", "deliverable"].includes(c.type)).slice(0, 3).map(c => c.statement).join(". "),
+    overview: revision.summaryEdited ? revision.projectSummary : (objectives.length ? objectives : confirmedDeliverables.slice(0, 1)).map(c => c.statement).join(". "),
     confirmedDeliverables,
     confirmedFunctionality,
     confirmedConstraints,
@@ -115,6 +134,7 @@ export function composeBrief(revision: ProjectRevision): ComposedBrief {
     budgetText,
     builderResponsibilities,
     clientResponsibilities,
+    thirdPartyResponsibilities,
     acceptanceCriteria,
     optionalOrConditional,
     userDecisions,
@@ -137,22 +157,22 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
 
   lines.push(`# ${markdownText(b.title)}`);
   lines.push(`**Category:** ${b.categoryLabel}  `);
-  lines.push(`**Revision:** ${markdownText(revision.revisionId)}`);
   lines.push("");
 
   lines.push("## Overview");
   lines.push(markdownText(b.overview) || "To be confirmed");
   lines.push("");
 
-  lines.push("## Deliverables Checklist (Confirmed Mandatory Scope Only)");
+  lines.push("## Deliverables");
   const checklistItems = [...b.confirmedDeliverables, ...b.confirmedFunctionality];
   if (checklistItems.length === 0) {
-    lines.push("- No confirmed mandatory deliverables yet — review open questions first.");
+    lines.push("- To be confirmed");
   } else {
     for (const item of checklistItems) {
+      const owner = item.actor === "shared" ? "shared" : item.actor === "builder" ? "freelancer" : "owner to be confirmed";
       const done = Boolean(revision.checklistDoneMap[item.id]);
       lines.push(
-        `- [${done ? "x" : " "}] ${markdownText(item.statement)}${formatConstraintNote(item)}${provenanceTag(item)}`
+        `- [${done ? "x" : " "}] ${markdownText(item.statement)}${formatConstraintNote(item)}${provenanceTag(item)} (${owner})`
       );
     }
   }
@@ -165,22 +185,29 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
 
   lines.push("## Responsibilities");
   lines.push("### Builder / Team");
-  if (b.builderResponsibilities.length === 0) {
-    lines.push("- To be confirmed");
+  const additionalTasks = b.builderResponsibilities.filter(task => !checklistItems.includes(task));
+  if (additionalTasks.length === 0) {
+    lines.push(b.builderResponsibilities.length ? "- See assigned deliverables above." : "- To be confirmed");
   } else {
-    for (const r of b.builderResponsibilities) {
+    for (const r of additionalTasks) {
       lines.push(`- ${markdownText(r.statement)}${provenanceTag(r)}`);
     }
   }
-  lines.push("### Client");
+  lines.push("### Client tasks and resources");
   if (b.clientResponsibilities.length === 0) {
-    lines.push("- To be confirmed (e.g., copy, media, approvals)");
+    lines.push("- To be confirmed");
   } else {
     for (const r of b.clientResponsibilities) {
       lines.push(`- ${markdownText(r.statement)}${provenanceTag(r)}`);
     }
   }
   lines.push("");
+
+  if (b.thirdPartyResponsibilities.length) {
+    lines.push("### Third parties");
+    for (const item of b.thirdPartyResponsibilities) lines.push(`- ${markdownText(item.statement)}`);
+    lines.push("");
+  }
 
   if (b.confirmedConstraints.length > 0) {
     lines.push("## Explicit Constraints & Dependencies");
@@ -227,14 +254,14 @@ export function exportBriefToMarkdown(revision: ProjectRevision): string {
 
   if (b.openIssues.length > 0) {
     lines.push("## Prioritised Questions for the Client");
-    b.openIssues.slice(0, 7).forEach((issue, idx) => {
+    b.openIssues.forEach((issue, idx) => {
       lines.push(`${idx + 1}. ${markdownText(issue.question)}`);
     });
     lines.push("");
   }
 
   if (revision.freeformNotes.trim()) {
-    lines.push("## Additional Notes (User-Authored)");
+    lines.push("## Additional notes");
     lines.push(markdownText(revision.freeformNotes.trim()));
     lines.push("");
   }
@@ -254,10 +281,10 @@ export function buildClientQuestionsMessage(
   const chosen =
     selectedIds && selectedIds.size > 0
       ? open.filter((i) => selectedIds.has(i.id))
-      : open.slice(0, 5);
+      : open.slice(0, 3);
 
   if (chosen.length === 0) {
-    return `Hi! Everything looks clear for "${projectTitle}". I'll share the final estimate and next steps shortly.`;
+    return `Hi! Please confirm that the brief for "${projectTitle}" reflects the work you need.`;
   }
 
   const lines = [
@@ -265,7 +292,7 @@ export function buildClientQuestionsMessage(
     "",
     ...chosen.map((issue, idx) => `${idx + 1}. ${issue.question}`),
     "",
-    "Once you confirm these, I'll lock in the exact scope, deliverables checklist, and quote. Thanks!",
+    "Thanks! This will help me prepare an accurate estimate.",
   ];
 
   return lines.join("\n");

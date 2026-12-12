@@ -3,7 +3,7 @@
 import { ShieldAlert, ShieldCheck, X, Eraser } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { buildRedaction, detectSensitiveSpans, type RedactionResult } from "@/lib/privacy/redactor";
-import type { RedactionSegment } from "@/lib/schemas/briefready";
+import type { ClarifyRequest, RedactionSegment } from "@/lib/schemas/briefready";
 
 interface PrivacyShieldDialogProps {
   open: boolean;
@@ -11,13 +11,14 @@ interface PrivacyShieldDialogProps {
   title?: string;
   manualLabel?: string;
   showManualButton?: boolean;
-  contextPreview?: string;
+  contextPreview?: Pick<ClarifyRequest, "existingClaims" | "openIssues">;
   onCancel: () => void;
   onApprove: (payload: {
     originalText: string;
     redactedText: string;
     segments: RedactionSegment[];
     includeContext: boolean;
+    context?: PrivacyShieldDialogProps["contextPreview"];
   }) => void;
   onManualReview?: () => void;
 }
@@ -29,7 +30,7 @@ export function PrivacyShieldDialog(props: PrivacyShieldDialogProps) {
 function PrivacyReview({
   open,
   originalText,
-  title = "Review sensitive information",
+  title = "Check what you’re sharing",
   manualLabel = "Review manually without AI",
   showManualButton = true,
   contextPreview,
@@ -46,6 +47,14 @@ function PrivacyReview({
   const [manualTerm, setManualTerm] = useState("");
   const [includeContext, setIncludeContext] = useState(true);
 
+  const [hiddenTerms, setHiddenTerms] = useState<string[]>([]);
+  const mask = (text: string) => hiddenTerms.reduce((value, term) => value.replaceAll(term, "[HIDDEN]"), text);
+  const context = contextPreview && {
+    existingClaims: contextPreview.existingClaims.map(item => ({ ...item, statement: mask(item.statement) })),
+    openIssues: contextPreview.openIssues.map(issue => ({
+      ...issue, title: mask(issue.title), question: mask(issue.question), category: mask(issue.category)
+    })),
+  };
   const autoSpans = detectSensitiveSpans(originalText);
   const activeResult: RedactionResult = buildRedaction(originalText, [
     ...autoSpans.map((s) => ({ kind: s.kind, start: s.start, end: s.end })),
@@ -53,7 +62,7 @@ function PrivacyReview({
   ]);
   const previewText = editedPreview ?? activeResult.redactedText;
   const editedSensitive = editedPreview !== null && (detectSensitiveSpans(previewText).length > 0 ||
-    activeResult.segments.some(segment => previewText.includes(segment.originalValue)));
+    hiddenTerms.some(term => previewText.includes(term)) || activeResult.segments.some(segment => previewText.includes(segment.originalValue)));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -82,8 +91,9 @@ function PrivacyReview({
       nextSpans.push({ kind: "manual", start: idx, end: idx + term.length });
       idx = originalText.indexOf(term, idx + term.length);
     }
+    setHiddenTerms(terms => [...terms, term]);
     setCustomSpans(nextSpans);
-    setEditedPreview(null);
+    setEditedPreview(previous => previous === null ? null : previous.replaceAll(term, "[HIDDEN]"));
     setManualTerm("");
   };
 
@@ -125,9 +135,9 @@ function PrivacyReview({
           <div className="flex items-start gap-2.5 rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-3.5 py-2.5 text-xs text-[var(--amber-ink)]">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="m-0">
-              <strong>Important privacy notice:</strong> Do not knowingly submit confidential client data, passwords, or
-              personal details. This demo uses Google&apos;s unpaid Gemini API tier, where submitted text may be
-              reviewed to improve Google services and age (18+) and EEA/UK/Switzerland regional restrictions apply.
+              <strong>Use sample or non-sensitive text only.</strong> Never send confidential information, passwords or personal details.
+              Google may use inputs and outputs to improve its services, including human review.
+              This unpaid Gemini demo is for professional users aged 18+ in eligible regions outside the EEA, UK and Switzerland.
               Automatic masking catches common patterns but cannot guarantee full anonymity.
             </p>
           </div>
@@ -136,7 +146,7 @@ function PrivacyReview({
             <span className="font-medium text-[var(--ink)]">
               {activeResult.segments.length > 0
                 ? `${activeResult.segments.length} contact or secret item${activeResult.segments.length === 1 ? "" : "s"} automatically masked`
-                : "No emails, phone numbers, or keys detected"}
+                : "No common contact details or keys detected in this message"}
             </span>
             {activeResult.segments.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -168,7 +178,7 @@ function PrivacyReview({
                 }
               }}
               placeholder="Hide a client name, company, or number..."
-              className="min-h-9 flex-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+              className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--mist)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
             />
             <button
               type="button"
@@ -185,7 +195,7 @@ function PrivacyReview({
               htmlFor="approved-payload-preview"
               className="mb-1.5 block text-xs font-medium text-[var(--ink)]"
             >
-              Text that will be reviewed by AI (editable)
+              Message to Gemini · edit or remove details
             </label>
             <textarea
               id="approved-payload-preview"
@@ -196,13 +206,33 @@ function PrivacyReview({
             />
           </div>
           {editedSensitive && <p role="status">Remove sensitive details from the edited text to continue.</p>}
-          {contextPreview && (
-            <div className="space-y-2 text-sm">
-              <label className="flex gap-2">
-                <input type="checkbox" checked={includeContext} onChange={e => setIncludeContext(e.target.checked)} />
-                Include earlier requirements and questions in this check
+          {context && (
+            <div className="space-y-2 rounded-xl border border-[var(--mist)] bg-[var(--surface)] p-3 text-sm">
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1 accent-[var(--forest)]" checked={includeContext} onChange={e => setIncludeContext(e.target.checked)} />
+                <span>Include {context.existingClaims.length} earlier {context.existingClaims.length === 1 ? "requirement" : "requirements"} and {context.openIssues.length} open {context.openIssues.length === 1 ? "question" : "questions"}</span>
               </label>
-              {includeContext && <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-xs">{contextPreview}</pre>}
+              {includeContext ? (
+                <details>
+                  <summary className="cursor-pointer font-medium text-[var(--forest)]">Review what will be sent</summary>
+                  <p className="my-2 text-xs">Gemini also receives the project type, author, question selection and reference IDs to match the reply.</p>
+                  <h2 className="text-sm font-semibold">Earlier requirements</h2>
+                  <ul className="divide-y divide-[var(--mist-soft)]">
+                    {context.existingClaims.map(item => <li key={item.id} className="py-2">
+                      <span className="whitespace-pre-wrap">{item.statement}</span>
+                      <small className="block text-[var(--muted)]">{[item.status, item.modality, item.actor, item.type].join(" · ").replaceAll("_", " ")}</small>
+                    </li>)}
+                  </ul>
+                  <h2 className="mt-3 text-sm font-semibold">Open questions</h2>
+                  <ul className="divide-y divide-[var(--mist-soft)]">
+                    {context.openIssues.map(issue => <li key={issue.id} className="py-2">
+                      <strong>{issue.title}</strong>
+                      <span className="block whitespace-pre-wrap">{issue.question}</span>
+                      <small className="text-[var(--muted)]">{issue.kind.replaceAll("_", " ")} · {issue.category.replaceAll("_", " ")}</small>
+                    </li>)}
+                  </ul>
+                </details>
+              ) : <p className="text-xs">Without earlier details, this check can’t resolve questions or compare changes to the agreed work.</p>}
             </div>
           )}
         </div>
@@ -223,7 +253,7 @@ function PrivacyReview({
             <span />
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleClose}
@@ -233,7 +263,6 @@ function PrivacyReview({
             </button>
             <button
               type="button"
-              autoFocus
               disabled={editedSensitive || previewText.trim().length === 0}
               onClick={() => {
                 const isCustom = editedPreview !== null;
@@ -242,11 +271,12 @@ function PrivacyReview({
                   redactedText: previewText,
                   segments: isCustom ? [] : activeResult.segments,
                   includeContext,
+                  context: includeContext ? context : undefined,
                 });
               }}
               className="pressable inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-[var(--forest)] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#195342] disabled:opacity-50"
             >
-              Continue with review
+              Send to Gemini
             </button>
           </div>
         </div>

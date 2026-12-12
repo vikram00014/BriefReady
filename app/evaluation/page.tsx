@@ -83,27 +83,35 @@ export default function EvaluationPage() {
           How reliable is BriefReady?
         </h1>
         {process.env.VERCEL_GIT_COMMIT_SHA && <p>Deployed commit <code>{process.env.VERCEL_GIT_COMMIT_SHA}</code></p>}
-        <p className="max-w-2xl text-sm text-[var(--muted)]">
-          Rather than taking AI summaries at face value, we test BriefReady on tricky synthetic project requests —
-          measuring both objective recall and over-commitment traps — and compare it directly against a plain AI prompt
-          on the same inputs.
-        </p>
+        <p>Check who owns each task before you send a quote. The review missed details and sometimes assigned work to the wrong person.</p>
       </div>
-
-      <section className="card-surface space-y-3 p-5">
-        <h2 className="text-lg font-semibold">Round 2 release · ten external requests</h2>
-        <p>Five requests completed on the first model, four completed on the fallback, and one timed out. All ten attempts count toward latency and objective recall.</p>
-        <p><strong>{final.covered}/{final.objectives} objectives recovered</strong> across the ten briefs.
-          {" "}{final.supported}/{final.predictions} confirmed statements were supported when an omitted owner was allowed.
-          Requiring the correct owner reduced precision to <strong>{final.strictSupported}/{final.predictions}</strong>.
-          The source contained {final.exactQuotes}/{final.claims} proposed quotes at the recorded offsets.</p>
-        <p>Median {Number(final.medianMs / 1000).toFixed(2)} seconds · p95 {(final.p95Ms / 1000).toFixed(2)} seconds.
-           AI-assisted scoring compared predictions with the frozen objectives. Independent human scoring is pending.</p>
-        <p>All seven separately frozen briefs completed. The six live reply checks correctly kept four decisions open and settled two, including an explicit refusal. These small suites still exposed ownership errors. The raw results and fixed reference objectives are available in the repository.</p>
+      <section className="card-surface space-y-4 p-5 text-sm leading-relaxed">
+        <h2 className="text-lg font-semibold">Ten public freelance requests</h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Strict precision", final.strictSupported, final.predictions],
+            ["Correct owner", final.correctActor, final.predictions],
+            ["Completed", final.completed, finalResults.cases.length],
+            ["Objective recall", final.covered, final.objectives],
+          ].map(([label, count, total]) => (
+            <div key={label} className="rounded-xl bg-[var(--surface-subtle)] p-3">
+              <dt>{label}</dt>
+              <dd className="font-display text-2xl font-semibold text-[var(--forest)]">{Number((Number(count) * 100 / Number(total)).toFixed(1))}%</dd>
+              <dd>{count} of {total}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>Five succeeded on the first attempt. A fallback model completed four of the other five. One timed out. Median time was {final.medianMs / 1000} seconds and p95 was {final.p95Ms / 1000} seconds across all ten attempts.</p>
+        <p>Strict precision requires both supported scope and correct ownership for each confirmed mandatory statement. Scope alone scored {final.supported}/{final.predictions} when omitted owners were allowed. Exact quotes matched at {final.exactQuotes}/{final.claims} recorded positions.</p>
+        <p>Recall counts recovered objectives against all 37 reference objectives, including zero credit for the timeout. Scoring was AI-assisted. Independent human validation is pending. This small regression set measures the engine at dd3fc2f, not every later interface release.</p>
+        <a className="block underline" href="https://github.com/vikram00014/BriefReady/tree/main/lib/benchmark">Raw results, earlier attempts and scoring notes</a>
         <details><summary className="cursor-pointer font-semibold">Inspect the ten outcomes</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">{finalResults.cases.map(c => <li key={c.label}><strong>{c.label}.</strong> {c.scoringNote}</li>)}</ul>
         </details>
       </section>
+      <details className="space-y-4">
+        <summary className="card-surface cursor-pointer p-4 font-semibold">Development benchmarks and technical comparison</summary>
+        <p>Seven separately frozen briefs completed. Six live reply tests kept four questions open and settled two, including an explicit refusal.</p>
       {/* Honest sample-size, split & internal-vs-human verification disclaimer */}
       <div className="rounded-xl border border-[#ebd3a7] bg-[var(--amber-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--amber-ink)]">
         <strong>Development starter suite ({sampleSize} synthetic requests — not a held-out evaluation):</strong> Run on{" "}
@@ -301,6 +309,7 @@ export default function EvaluationPage() {
         </div>
       </details>
 
+      </details>
       <section className="card-surface space-y-3 p-5">
         <h2 className="text-lg font-semibold">Historical baseline · ten public freelance briefs</h2>
         <p>On 11 December 2026 we ran the AI pipeline once on each of ten short, anonymized adaptations of public job posts. Expected deliverables were recorded before inference. Five runs returned claims, four reported provider unavailability and one timed out.</p>
