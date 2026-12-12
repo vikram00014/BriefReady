@@ -417,8 +417,12 @@ export async function runClarifyPipeline(
     }
   });
 
+  // Check explicit terms independently. An extractor can miss a resolved ID
+  // when another part of the same reply changes the agreed scope.
+  const hasTerm = (category: string) => (category === "budget" || category === "timeline") &&
+    preliminaryClaims.some(claim => claim.type === category && claim.modality === "mandatory");
   const candidateIssues = input.author === "client_clarification" ? input.openIssues.filter(issue =>
-    input.targetIssueId ? issue.id === input.targetIssueId : out.resolvedIssueIds.includes(issue.id)) : [];
+    input.targetIssueId ? issue.id === input.targetIssueId : out.resolvedIssueIds.includes(issue.id) || hasTerm(issue.category)) : [];
   candidateIssues.forEach((issue, index) => semanticQuestions.push({
     id: `answer_${index}`, statement: issue.question, issueQuestion: issue.question, quote: input.redactedClarificationText
   }));
@@ -478,8 +482,18 @@ export async function runClarifyPipeline(
     }
   }
   const checked = addedClaims.filter(c => c.status === "confirmed" && c.verificationState === "exact_and_supported");
-  const resolvedIssueIds = newIssues.length || !verification.available ? [] : candidateIssues
-    .filter((_, index) => verification.verdicts[`answer_${index}`]?.choice === "supports")
+  const conflictTypes = new Set([...input.existingClaims, ...addedClaims]
+    .filter(claim => conflictedIds.has(claim.id)).map(claim => claim.type));
+  const resolvedIssueIds = !verification.available ? [] : candidateIssues
+    .filter((issue, index) => {
+      if (verification.verdicts[`answer_${index}`]?.choice !== "supports") return false;
+      if (!newIssues.length && !hasTerm(issue.category)) return true;
+      // Keep ambiguous links blocked. A verified price can settle a budget
+      // question despite a separate deadline conflict, and vice versa.
+      if (issue.kind === "contradiction" || !hasTerm(issue.category)) return false;
+      return checked.some(claim => claim.type === issue.category && claim.modality === "mandatory" &&
+        !conflictTypes.has(claim.type));
+    })
     .map(issue => issue.id);
   const summary = `${addedClaims.length} requirements reviewed. ${resolvedIssueIds.length} decisions settled.`;
   let scopeAlert: ScopeGuardianAlert | null = null;

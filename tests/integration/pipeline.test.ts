@@ -3,7 +3,7 @@ import type { AIProvider } from "@/lib/ai/gemini";
 import { isExcessivelyRepetitive, runAnalyzePipeline, runClarifyPipeline } from "@/lib/ai/pipeline";
 import { SCHEMA_VERSION } from "@/lib/schemas/briefready";
 
-function createMockProvider(opts?: { verifierAvailable?: boolean; answerChoice?: "contradicts" | "insufficient" | "supports" }): AIProvider {
+function createMockProvider(opts?: { mixedReply?: boolean; verifierAvailable?: boolean; answerChoice?: "contradicts" | "insufficient" | "supports" }): AIProvider {
   return {
     async extractStructured({ schema, userPrompt }) {
       if (userPrompt.includes("<FOLLOWUP_MESSAGE>")) {
@@ -26,8 +26,16 @@ function createMockProvider(opts?: { verifierAvailable?: boolean; answerChoice?:
               excludedSubject: null,
               ambiguityReason: null,
             },
+            ...(opts?.mixedReply ? [{
+              localKey: "F2", type: "budget", actor: "unspecified", statement: "Budget is 500 euros",
+              exactQuote: "Budget is 500 euros", suggestedStatus: "confirmed", modality: "mandatory",
+              comparator: "exact", numericValue: "500", unit: null, currency: "EUR",
+              excludedSubject: null, ambiguityReason: null,
+            }] : []),
           ],
-          contradictionsWithExisting: [],
+          contradictionsWithExisting: opts?.mixedReply ? [{
+            existingClaimId: "previous", newClaimKey: "F1", explanation: "Different pages", suggestedQuestion: "Which pages?"
+          }] : [],
           scopeExpansion: {
             detected: true,
             severity: "major_expansion",
@@ -210,6 +218,21 @@ describe("Requirement Compiler integration pipeline (mocked provider)", () => {
     expect(proposal.resolvedIssueIds).toContain("ISS-001");
     expect(proposal.scopeAlert?.severity).toBe("major_expansion");
     expect(proposal.scopeAlert?.addedItems).not.toContain("Admin panel");
+  });
+
+  it("settles only a separately verified budget when page instructions conflict", async () => {
+    const proposal = await runClarifyPipeline({
+      schemaVersion: SCHEMA_VERSION, operationId: "op-mixed", baseRevisionId: "rev-1", mode: "scope_check",
+      author: "client_clarification", sourceId: "source-mixed", category: "website",
+      redactedClarificationText: "The four pages are Home, Menu, About, and Contact. Budget is 500 euros.",
+      existingClaims: [{id:"previous", type:"deliverable", actor:"builder", statement:"Build two pages", status:"confirmed", modality:"mandatory"}],
+      openIssues: [
+        {id:"ISS-001", kind:"missing_decision", category:"page_scope", title:"Pages", question:"Which pages?"},
+        {id:"ISS-002", kind:"missing_decision", category:"budget", title:"Budget", question:"What is the budget?"}
+      ],
+    }, createMockProvider({mixedReply:true}));
+    expect(proposal.contradictedClaimIds).toEqual(["previous"]);
+    expect(proposal.resolvedIssueIds).toEqual(["ISS-002"]);
   });
 
   it.each(["Not sure yet.", "The postcards are teal.", "Possibly the home page."])("keeps the question open for %s", async reply => {

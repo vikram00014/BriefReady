@@ -72,3 +72,11 @@ The comparison above remains the measured engine run. The following changes buil
 | Medium · evaluation | Open reliability. Development and external scores were difficult to distinguish. | External strict precision, owner accuracy, completion, recall and timing appear first with engine provenance. Development comparisons remain expandable. |
 
 For browser reproduction run the commands in README. The five widths are 320, 390, 768, 1024 and 1440 CSS pixels. Tests cover separate website, shop, app, design and editing requests after loading the page. The parser can split a single task into related suggestions and may miss implicit ownership. Review the source and correct the owner before confirming.
+
+### Mixed follow-up correction
+
+High severity in `lib/ai/pipeline.ts`. In the deployed e9c8db2 festival poster trial, an undecided reply closed zero questions. The next message gave a maximum budget and a date. A possible date conflict left both questions open even though the price was supported. The pipeline used a single conflict flag for the entire response.
+
+The follow-up patch asks for independent price and date verdicts when the corresponding term is present. During a conflict, settlement requires an answer verdict, a verified mandatory term and no conflict in that term’s category. Other ambiguous links stay open. The clarification prompt distinguishes missing information from incompatible instructions. The mixed-reply regression in `tests/integration/pipeline.test.ts` checks that a page-count dispute remains open while the separate budget settles. False conflict flags and missed decisions remain possible.
+
+The e9c8db2 browser run passed 21 checks locally and 21 against the deployment, with one duplicate accessibility check skipped per run. The real AI trial above was separate from these automated checks. Historical reply scores belong to the earlier engine and have not been reattributed to this patch.

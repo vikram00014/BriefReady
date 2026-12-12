@@ -46,6 +46,7 @@ export function buildClarificationSystemPrompt(): string {
     "2. Mark an issue ID in resolvedIssueIds ONLY if <FOLLOWUP_MESSAGE> actually answers or settles that specific decision.",
     "3. Extract new or updated atomic claims strictly grounded in <FOLLOWUP_MESSAGE> with exactQuote copied VERBATIM from <FOLLOWUP_MESSAGE>.",
     "4. Detect contradictionsWithExisting when <FOLLOWUP_MESSAGE> changes a quantity, deadline, budget, platform, or contradicts an exclusion/requirement.",
+    "A first definite answer to an open question does not contradict an unknown or undecided value. A deferral alone is not a requirement. Only report a conflict when two concrete instructions cannot both be followed. Assess each decision separately.",
     "5. Detect scopeExpansion when <FOLLOWUP_MESSAGE> adds substantial new features, platforms, accounts, payments, or admin panels beyond the existing confirmed scope.",
     "6. When scopeExpansion.detected is true, write a polite, professional suggestedClientReply thanking the client, noting which features extend the original scope, and explaining that updated effort/budget/timeline will be shared before proceeding — NEVER invent specific prices or dates in suggestedClientReply.",
   ].join("\n");
